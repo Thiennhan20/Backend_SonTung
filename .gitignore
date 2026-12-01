@@ -1,0 +1,23 @@
+# Node
+node_modules/
+dist/
+*.log
+npm-debug.log*
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# PostgreSQL local data
+pgdata/
+
+
+# Local load test results
+loadtest/results/
+
+# OS
+.DS_Store
+Thumbs.db
+
