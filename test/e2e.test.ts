@@ -802,6 +802,29 @@ describe('Hồ sơ nhân sự (giới tính, tình trạng, SĐT) & Xuất/Nhậ
     return { status: res.statusCode, body: res.json() };
   }
 
+  it('SĐT: chặn sai định dạng khi Thêm/Sửa, tự chuẩn hóa dấu cách / +84 / mất số 0, cho để trống', async () => {
+    const admin = api(ctx, await login(ctx, 'ADMIN'));
+    const base = { name: 'NV Test SĐT', initialAssignments: [{ positionId: 'pos-kho', titleId: 'title-worker' }] };
+    for (const bad of ['abc-xyz', '0901', '09012345678901', '090-ABC-4567']) {
+      const r = await admin('POST', '/admin/employees', { ...base, code: 'PH001', phone: bad });
+      expect(r.status, `SĐT "${bad}" phải bị chặn`).toBe(400);
+      expect(r.body.code).toBe('VALIDATION_ERROR');
+      expect(r.body.message).toContain('9–12 chữ số');
+    }
+    const ok = await admin('POST', '/admin/employees', { ...base, code: 'PH001', phone: '+84 90 123.45-67' });
+    expect(ok.status).toBe(201);
+    expect(ok.body.employee.phone).toBe('0901234567');
+    const noZero = await admin('PUT', '/admin/employees/PH001', { name: 'NV Test SĐT', phone: '912345678' });
+    expect(noZero.body.employee.phone).toBe('0912345678');
+    expect((await admin('PUT', '/admin/employees/PH001', { name: 'NV Test SĐT', phone: 'abc-xyz' })).status).toBe(400);
+    const cleared = await admin('PUT', '/admin/employees/PH001', { name: 'NV Test SĐT', phone: '' });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.employee.phone).toBe('');
+    const empty = await admin('POST', '/admin/employees', { ...base, code: 'PH002' });
+    expect(empty.status).toBe(201);
+    expect(empty.body.employee.phone).toBe('');
+  });
+
   it('Quản lý giới tính, SĐT, trạng thái nghỉ việc (khóa login, thu hồi session, loại khỏi OT)', async () => {
     const adminToken = await login(ctx, 'ADMIN');
     const admin = api(ctx, adminToken);

@@ -8,6 +8,7 @@ import type pg from 'pg';
 import { tx, type Db, type Queryable } from '../db.js';
 import { conflict, unprocessable } from '../lib/errors.js';
 import { hashSecret } from '../lib/password.js';
+import { normalizePhone } from '../lib/phone.js';
 import { DEFAULT_PASSWORD, DEFAULT_PIN } from '../seed/data.js';
 import { vnDateIso } from '../lib/time.js';
 import { audit, type EmployeeStatus } from './org.js';
@@ -141,23 +142,6 @@ function normalizeStatus(raw: string): { value: EmployeeStatus; error?: string }
     value: 'active',
     error: `Tình trạng "${clean}" chưa hợp lệ (dùng: Đang làm việc, Thử việc, Tạm nghỉ, Đã nghỉ việc)`,
   };
-}
-
-function normalizePhone(raw: string): { value: string; error?: string } {
-  const clean = raw.trim();
-  if (!clean) return { value: '' };
-  let digits = clean.replace(/[\s.\-()+]/g, '');
-  if (digits.startsWith('84') && digits.length >= 11) {
-    digits = '0' + digits.slice(2);
-  }
-  // Excel thường tự bỏ số 0 đầu khi lưu SĐT dạng số (VD 901234567 -> 0901234567)
-  if (/^[35789]\d{8}$/.test(digits)) {
-    digits = '0' + digits;
-  }
-  if (!/^\d{9,12}$/.test(digits)) {
-    return { value: clean, error: `SĐT "${clean}" phải gồm 9–12 chữ số` };
-  }
-  return { value: digits };
 }
 
 function normalizeEmail(raw: string): { value: string; error?: string } {
