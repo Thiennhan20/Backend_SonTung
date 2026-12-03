@@ -47,6 +47,7 @@ function mapPosition(r: any) {
   return {
     id: r.id, code: r.code, name: r.name, department: r.department, location: r.location,
     description: r.description, isActive: r.is_active,
+    factoryId: r.factory_id ?? null, factoryName: r.factory_name ?? '', unitName: r.unit_name ?? '',
   };
 }
 
@@ -80,7 +81,35 @@ const PositionBody = z.object({
   location: z.string().trim().max(200).optional().default(''),
   description: z.string().trim().max(1000).optional().default(''),
   isActive: z.boolean().optional(),
+  /** Nhà máy chứa vị trí; null / bỏ trống = chưa gắn nhà máy */
+  factoryId: z.string().trim().max(100).nullable().optional(),
 });
+
+const FactoryBody = z.object({
+  code: Code.describe('Mã nhà máy, tự viết hoa'),
+  name: z.string().trim().min(1, 'Tên nhà máy không được trống').max(200),
+  unitName: z.string().trim().max(200).optional().default(''),
+  address: z.string().trim().max(300).optional().default(''),
+  description: z.string().trim().max(1000).optional().default(''),
+  isActive: z.boolean().optional(),
+});
+
+function mapFactory(r: any) {
+  return {
+    id: r.id, code: r.code, name: r.name, unitName: r.unit_name, address: r.address,
+    description: r.description, isActive: r.is_active,
+  };
+}
+
+/** SELECT vị trí kèm tên nhà máy / đơn vị */
+const POSITION_SELECT = `SELECT p.*, f.name AS factory_name, f.unit_name AS unit_name
+  FROM work_positions p LEFT JOIN factories f ON f.id = p.factory_id`;
+
+async function assertFactory(q: Queryable, factoryId: string | null | undefined) {
+  if (!factoryId) return;
+  const r = (await q.query('SELECT is_active FROM factories WHERE id = $1', [factoryId])).rows[0];
+  if (!r) throw notFound('FACTORY_NOT_FOUND', 'Không tìm thấy nhà máy.');
+}
 
 const TitleBody = z.object({
   code: Code,
@@ -510,6 +539,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
         employeeCode: r.employee_code,
         employeeName: r.employee_name,
         transferType: r.transfer_type,
+        fromFactory: r.from_factory ?? '',
+        toFactory: r.to_factory ?? '',
         fromDepartment: r.from_department,
         fromPositionId: r.from_position_id,
         fromPositionName: r.from_position_name,
@@ -538,6 +569,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
         employeeCodes: z.array(Code).min(1, 'Phải chọn ít nhất 1 nhân viên').max(500),
         transferType: TransferTypeSchema.optional().default('transfer'),
         toPositionId: z.string().min(1).optional(),
+        /** Nhà máy đích: khi chọn theo Bộ phận thì chỉ tìm / tạo vị trí trong nhà máy này */
+        toFactoryId: z.string().min(1).optional(),
         toDepartment: z.string().trim().min(1).max(200).optional(),
         toPositionName: z.string().trim().min(1).max(200).optional(),
         toTitleId: z.string().min(1).optional(),
@@ -553,22 +586,36 @@ export async function adminRoutes(fastify: FastifyInstance) {
     const effectiveDate = b.effectiveDate ?? vnDateIso(clock());
 
     const result = await tx(pool, async (c) => {
-      let targetPos: { id: string; code: string; name: string; department: string } | undefined;
+      let targetPos: { id: string; code: string; name: string; department: string; factory_name?: string | null } | undefined;
+      if (b.toFactoryId) {
+        const fac = (await c.query('SELECT is_active FROM factories WHERE id = $1', [b.toFactoryId])).rows[0];
+        if (!fac) throw notFound('FACTORY_NOT_FOUND', 'Không tìm thấy nhà máy đích.');
+        if (!fac.is_active) throw unprocessable('FACTORY_INACTIVE', 'Nhà máy đích đang Tạm ngưng, không thể luân chuyển tới.');
+      }
       if (b.toPositionId) {
         targetPos = (
-          await c.query('SELECT id, code, name, department FROM work_positions WHERE id = $1', [b.toPositionId])
+          await c.query(
+            `SELECT p.id, p.code, p.name, p.department, p.factory_id, f.name AS factory_name
+               FROM work_positions p LEFT JOIN factories f ON f.id = p.factory_id WHERE p.id = $1`,
+            [b.toPositionId],
+          )
         ).rows[0];
         if (!targetPos) throw notFound('POSITION_NOT_FOUND', 'Không tìm thấy vị trí đích.');
+        if (b.toFactoryId && (targetPos as any).factory_id !== b.toFactoryId) {
+          throw unprocessable('POSITION_FACTORY_MISMATCH', `Vị trí ${targetPos.name} không thuộc nhà máy đã chọn.`);
+        }
       } else if (b.toDepartment) {
         const deptName = b.toDepartment.trim();
         const desiredPosName = b.toPositionName?.trim() || `Nhân viên ${deptName}`;
         targetPos = (
           await c.query(
-            `SELECT id, code, name, department FROM work_positions
-              WHERE lower(btrim(department)) = lower(btrim($1))
-                AND ($2::text = '' OR lower(btrim(name)) = lower(btrim($2)))
-              ORDER BY is_active DESC, id LIMIT 1`,
-            [deptName, b.toPositionName?.trim() ?? ''],
+            `SELECT p.id, p.code, p.name, p.department, f.name AS factory_name
+               FROM work_positions p LEFT JOIN factories f ON f.id = p.factory_id
+              WHERE lower(btrim(p.department)) = lower(btrim($1))
+                AND ($2::text = '' OR lower(btrim(p.name)) = lower(btrim($2)))
+                AND ($3::text IS NULL OR p.factory_id = $3)
+              ORDER BY p.is_active DESC, p.id LIMIT 1`,
+            [deptName, b.toPositionName?.trim() ?? '', b.toFactoryId ?? null],
           )
         ).rows[0];
         if (!targetPos) {
@@ -581,11 +628,16 @@ export async function adminRoutes(fastify: FastifyInstance) {
             .toUpperCase()
             .slice(0, 14) || 'POS'}-${randomInt(100, 999)}`;
           const posId = newId('pos');
+          await c.query(
+            `INSERT INTO work_positions(id, code, name, department, location, description, is_active, factory_id)
+             VALUES ($1,$2,$3,$4,$5,$6,true,$7)`,
+            [posId, baseCode, desiredPosName, deptName, deptName, `Khởi tạo khi luân chuyển sang ${deptName}`, b.toFactoryId ?? null],
+          );
           targetPos = (
             await c.query(
-              `INSERT INTO work_positions(id, code, name, department, location, description, is_active)
-               VALUES ($1,$2,$3,$4,$5,$6,true) RETURNING id, code, name, department`,
-              [posId, baseCode, desiredPosName, deptName, deptName, `Khởi tạo khi luân chuyển sang ${deptName}`],
+              `SELECT p.id, p.code, p.name, p.department, f.name AS factory_name
+                 FROM work_positions p LEFT JOIN factories f ON f.id = p.factory_id WHERE p.id = $1`,
+              [posId],
             )
           ).rows[0];
         }
@@ -606,14 +658,41 @@ export async function adminRoutes(fastify: FastifyInstance) {
       const missing = codes.filter((x) => !empMap.has(x));
       if (missing.length) throw unprocessable('EMPLOYEE_NOT_FOUND', `Không tìm thấy nhân viên: ${missing.join(', ')}.`);
 
+      // Chặn luân chuyển tới đúng nơi người đó đang làm (tránh ghi lịch sử / gửi thông báo vô nghĩa)
+      const curRows = (
+        await c.query(
+          `SELECT a.employee_code, a.position_id, a.title_id, a.is_primary
+             FROM employee_assignments a WHERE a.employee_code = ANY($1)`,
+          [codes],
+        )
+      ).rows;
+      const samePlace = codes.filter((code) => {
+        const mine = curRows.filter((a) => a.employee_code === code);
+        const primary = mine.find((a) => a.is_primary) ?? mine[0];
+        const titleId = b.toTitleId ?? primary?.title_id ?? 'title-worker';
+        if (b.transferType === 'transfer') {
+          return !!primary && primary.position_id === targetPos!.id && primary.title_id === titleId;
+        }
+        return mine.some((a) => a.position_id === targetPos!.id && a.title_id === titleId);
+      });
+      if (samePlace.length) {
+        throw unprocessable(
+          'ALREADY_AT_TARGET',
+          `${samePlace.join(', ')} đang làm tại ${targetPos!.name} (${targetPos!.department}) với chức vụ này rồi. Hãy bỏ chọn hoặc chọn nơi khác.`,
+          { employeeCodes: samePlace },
+        );
+      }
+
       const createdTransfers: any[] = [];
       for (const code of codes) {
         const emp = empMap.get(code)!;
         const asgRows = (
           await c.query(
-            `SELECT a.id, a.position_id, a.title_id, a.is_primary, p.name AS p_name, p.department AS p_dept, t.name AS t_name
+            `SELECT a.id, a.position_id, a.title_id, a.is_primary, p.name AS p_name, p.department AS p_dept, t.name AS t_name,
+                    COALESCE(f.name, '') AS f_name
                FROM employee_assignments a
                JOIN work_positions p ON p.id = a.position_id
+               LEFT JOIN factories f ON f.id = p.factory_id
                JOIN job_titles t ON t.id = a.title_id
               WHERE a.employee_code = $1
               ORDER BY a.is_primary DESC, a.assigned_at, a.id`,
@@ -683,8 +762,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
                id, employee_code, employee_name, transfer_type,
                from_department, from_position_id, from_position_name, from_title_id, from_title_name,
                to_department, to_position_id, to_position_name, to_title_id, to_title_name,
-               effective_date, reason, created_by_code, created_by_name
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+               effective_date, reason, created_by_code, created_by_name, from_factory, to_factory
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
              RETURNING *`,
             [
               transferId,
@@ -705,6 +784,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
               b.reason,
               req.auth.employeeCode,
               req.auth.employeeName,
+              primary?.f_name ?? '',
+              targetPos!.factory_name ?? '',
             ],
           )
         ).rows[0];
@@ -713,6 +794,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
           employeeCode: trRow.employee_code,
           employeeName: trRow.employee_name,
           transferType: trRow.transfer_type,
+          fromFactory: trRow.from_factory,
+          toFactory: trRow.to_factory,
           fromDepartment: trRow.from_department,
           fromPositionName: trRow.from_position_name,
           toDepartment: trRow.to_department,
@@ -730,7 +813,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
           title: b.transferType === 'transfer'
             ? `Điều chuyển sang ${targetPos!.department}`
             : `Tăng cường làm việc tại ${targetPos!.department}`,
-          body: `Từ ngày ${effectiveDate}, bạn được phân công tại ${targetPos!.name} (${targetPos!.department})${b.reason ? `. Lý do: ${b.reason}` : '.'}`,
+          body: `Từ ngày ${effectiveDate}, bạn được phân công tại ${targetPos!.name} (${targetPos!.department}${targetPos!.factory_name ? ` – ${targetPos!.factory_name}` : ''})${b.reason ? `. Lý do: ${b.reason}` : '.'}`,
           category: 'general',
           targetType: 'employees',
           targetEmployeeCodes: codes,
@@ -742,6 +825,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
       await audit(c, req.auth.employeeCode, 'employee.transfer', targetPos!.id, {
         codes,
         transferType: b.transferType,
+        toFactory: targetPos!.factory_name ?? '',
         toDepartment: targetPos!.department,
         toPositionName: targetPos!.name,
         effectiveDate,
@@ -823,11 +907,80 @@ export async function adminRoutes(fastify: FastifyInstance) {
     });
   });
 
+  // =============================== NHÀ MÁY / ĐƠN VỊ ===============================
+  app.get('/admin/factories', {
+    schema: { tags, summary: 'Danh sách nhà máy kèm số vị trí / số nhân sự', security: auth },
+  }, async () => {
+    const { rows } = await pool.query(
+      `SELECT f.*,
+              (SELECT count(*) FROM work_positions p WHERE p.factory_id = f.id) AS position_count,
+              (SELECT count(DISTINCT a.employee_code) FROM employee_assignments a
+                 JOIN work_positions p ON p.id = a.position_id WHERE p.factory_id = f.id) AS member_count
+         FROM factories f ORDER BY f.unit_name, f.code`,
+    );
+    return {
+      ok: true,
+      factories: rows.map((r) => ({
+        ...mapFactory(r), positionCount: Number(r.position_count), memberCount: Number(r.member_count),
+      })),
+    };
+  });
+
+  app.post('/admin/factories', {
+    schema: { tags, summary: 'Thêm nhà máy', security: auth, body: FactoryBody },
+  }, async (req, reply) => {
+    const b = req.body;
+    if ((await pool.query('SELECT 1 FROM factories WHERE code = $1', [b.code])).rowCount) {
+      throw conflict('FACTORY_CODE_EXISTS', `Mã nhà máy ${b.code} đã tồn tại.`);
+    }
+    const id = newId('fac');
+    const r = (await pool.query(
+      `INSERT INTO factories(id, code, name, unit_name, address, description, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [id, b.code, b.name, b.unitName, b.address, b.description, b.isActive ?? true],
+    )).rows[0];
+    await audit(pool, req.auth.employeeCode, 'factory.create', id, { code: b.code });
+    reply.status(201);
+    return { ok: true, factory: mapFactory(r), message: `Đã thêm nhà máy ${b.name}.` };
+  });
+
+  app.put('/admin/factories/:id', {
+    schema: { tags, summary: 'Sửa nhà máy (Tạm ngưng bằng isActive=false)', security: auth, params: z.object({ id: z.string() }), body: FactoryBody },
+  }, async (req) => {
+    const b = req.body;
+    if ((await pool.query('SELECT 1 FROM factories WHERE code = $1 AND id <> $2', [b.code, req.params.id])).rowCount) {
+      throw conflict('FACTORY_CODE_EXISTS', `Mã nhà máy ${b.code} đã tồn tại.`);
+    }
+    const r = (await pool.query(
+      `UPDATE factories SET code = $2, name = $3, unit_name = $4, address = $5, description = $6,
+         is_active = COALESCE($7, is_active) WHERE id = $1 RETURNING *`,
+      [req.params.id, b.code, b.name, b.unitName, b.address, b.description, b.isActive ?? null],
+    )).rows[0];
+    if (!r) throw notFound('FACTORY_NOT_FOUND', 'Không tìm thấy nhà máy.');
+    await audit(pool, req.auth.employeeCode, 'factory.update', r.id, { code: b.code });
+    return { ok: true, factory: mapFactory(r), message: `Đã cập nhật nhà máy ${b.name}.` };
+  });
+
+  app.delete('/admin/factories/:id', {
+    schema: { tags, summary: 'Xóa nhà máy (chỉ khi không còn vị trí nào)', security: auth, params: z.object({ id: z.string() }) },
+  }, async (req) => {
+    return tx(pool, async (c) => {
+      const n = Number((await c.query('SELECT count(*) AS n FROM work_positions WHERE factory_id = $1', [req.params.id])).rows[0].n);
+      if (n > 0) {
+        throw conflict('FACTORY_IN_USE', `Nhà máy còn ${n} vị trí / chuyền. Hãy chuyển các vị trí sang nhà máy khác hoặc dùng "Tạm ngưng".`);
+      }
+      const r = (await c.query('DELETE FROM factories WHERE id = $1 RETURNING code, name', [req.params.id])).rows[0];
+      if (!r) throw notFound('FACTORY_NOT_FOUND', 'Không tìm thấy nhà máy.');
+      await audit(c, req.auth.employeeCode, 'factory.delete', req.params.id, { code: r.code });
+      return { ok: true, message: `Đã xóa nhà máy ${r.name}.` };
+    });
+  });
+
   // =============================== VỊ TRÍ ===============================
   app.get('/admin/positions', {
     schema: { tags, summary: 'Danh sách vị trí kèm số lượng & danh sách thành viên', security: auth },
   }, async () => {
-    const positions = (await pool.query('SELECT * FROM work_positions ORDER BY department, code')).rows.map(mapPosition);
+    const positions = (await pool.query(`${POSITION_SELECT} ORDER BY f.name NULLS LAST, p.department, p.code`)).rows.map(mapPosition);
     const all = (await pool.query(
       `SELECT a.position_id, a.id AS assignment_id, a.is_primary, a.title_id, t.name AS title_name, e.code, e.name
          FROM employee_assignments a JOIN employees e ON e.code = a.employee_code JOIN job_titles t ON t.id = a.title_id
@@ -852,13 +1005,15 @@ export async function adminRoutes(fastify: FastifyInstance) {
     if ((await pool.query('SELECT 1 FROM work_positions WHERE code = $1', [b.code])).rowCount) {
       throw conflict('POSITION_CODE_EXISTS', `Mã vị trí ${b.code} đã tồn tại.`);
     }
+    await assertFactory(pool, b.factoryId);
     const id = newId('pos');
-    const r = (await pool.query(
-      `INSERT INTO work_positions(id, code, name, department, location, description, is_active)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [id, b.code, b.name, b.department, b.location, b.description, b.isActive ?? true],
-    )).rows[0];
-    await audit(pool, req.auth.employeeCode, 'position.create', id, { code: b.code });
+    await pool.query(
+      `INSERT INTO work_positions(id, code, name, department, location, description, is_active, factory_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [id, b.code, b.name, b.department, b.location, b.description, b.isActive ?? true, b.factoryId || null],
+    );
+    const r = (await pool.query(`${POSITION_SELECT} WHERE p.id = $1`, [id])).rows[0];
+    await audit(pool, req.auth.employeeCode, 'position.create', id, { code: b.code, factoryId: b.factoryId || null });
     reply.status(201);
     return { ok: true, position: mapPosition(r), message: `Đã thêm vị trí ${b.code}.` };
   });
@@ -871,12 +1026,17 @@ export async function adminRoutes(fastify: FastifyInstance) {
       if ((await c.query('SELECT 1 FROM work_positions WHERE code = $1 AND id <> $2', [b.code, req.params.id])).rowCount) {
         throw conflict('POSITION_CODE_EXISTS', `Mã vị trí ${b.code} đã tồn tại.`);
       }
-      const r = (await c.query(
+      await assertFactory(c, b.factoryId);
+      const updated = (await c.query(
         `UPDATE work_positions SET code = $2, name = $3, department = $4, location = $5, description = $6,
-           is_active = COALESCE($7, is_active) WHERE id = $1 RETURNING *`,
-        [req.params.id, b.code, b.name, b.department, b.location, b.description, b.isActive ?? null],
+           is_active = COALESCE($7, is_active),
+           factory_id = CASE WHEN $8::boolean THEN $9 ELSE factory_id END
+         WHERE id = $1 RETURNING id`,
+        [req.params.id, b.code, b.name, b.department, b.location, b.description, b.isActive ?? null,
+          b.factoryId !== undefined, b.factoryId || null],
       )).rows[0];
-      if (!r) throw notFound('POSITION_NOT_FOUND', 'Không tìm thấy vị trí.');
+      if (!updated) throw notFound('POSITION_NOT_FOUND', 'Không tìm thấy vị trí.');
+      const r = (await c.query(`${POSITION_SELECT} WHERE p.id = $1`, [updated.id])).rows[0];
       // Đồng bộ lại bộ phận / tên tổ cho những người có vị trí chính tại đây
       const codes = (await c.query('SELECT employee_code FROM employee_assignments WHERE position_id = $1 AND is_primary', [r.id])).rows;
       for (const x of codes) await syncPrimary(c, x.employee_code);

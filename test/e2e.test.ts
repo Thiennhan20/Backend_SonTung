@@ -1172,6 +1172,93 @@ describe('Phân quyền theo user, Luân chuyển bộ phận, Thông báo, Sả
     expect(inbox.body.notifications.some((n: any) => n.title.includes('Xưởng Wash 01'))).toBe(true);
   });
 
+  it('Nhà máy / Đơn vị: thêm-sửa-xóa, gắn vị trí, luân chuyển theo nhà máy & chặn chuyển về đúng chỗ đang làm', async () => {
+    const admin = await as('ADMIN');
+
+    // Thêm 2 nhà máy thuộc 2 đơn vị
+    const f1 = await admin('POST', '/admin/factories', { code: 'nm-a', name: 'Nhà máy A', unitName: 'Công ty Sơn Tùng', address: 'KCN 1' });
+    expect(f1.status).toBe(201);
+    expect(f1.body.factory).toMatchObject({ code: 'NM-A', name: 'Nhà máy A', unitName: 'Công ty Sơn Tùng', isActive: true });
+    const f2 = await admin('POST', '/admin/factories', { code: 'NM-B', name: 'Nhà máy B', unitName: 'Đơn vị Wash' });
+    expect(f2.status).toBe(201);
+    expect((await admin('POST', '/admin/factories', { code: 'NM-A', name: 'Trùng mã' })).status).toBe(409);
+    expect((await (await as('ST0108'))('GET', '/admin/factories')).status).toBe(403);
+
+    // Vị trí gắn nhà máy; nhà máy không tồn tại → 404
+    expect((await admin('POST', '/admin/positions', { code: 'X-1', name: 'X', department: 'Y', factoryId: 'fac-khong-co' })).status).toBe(404);
+    const pos = await admin('POST', '/admin/positions', {
+      code: 'CHUYEN-B1', name: 'Chuyền 1', department: 'Xưởng May B', factoryId: f2.body.factory.id,
+    });
+    expect(pos.status).toBe(201);
+    expect(pos.body.position).toMatchObject({ factoryId: f2.body.factory.id, factoryName: 'Nhà máy B', unitName: 'Đơn vị Wash' });
+
+    // Sửa vị trí không gửi factoryId → giữ nguyên nhà máy
+    const posEdit = await admin('PUT', `/admin/positions/${pos.body.position.id}`, { code: 'CHUYEN-B1', name: 'Chuyền 1 (mới)', department: 'Xưởng May B' });
+    expect(posEdit.status).toBe(200);
+    expect(posEdit.body.position.factoryId).toBe(f2.body.factory.id);
+
+    // Luân chuyển theo Nhà máy + Bộ phận: tự tạo vị trí trong đúng nhà máy, lưu tên nhà máy vào lịch sử
+    const tr = await admin('POST', '/admin/transfers', {
+      employeeCodes: ['ST0108'], toFactoryId: f1.body.factory.id, toDepartment: 'Xưởng Cắt A',
+    });
+    expect(tr.status).toBe(201);
+    expect(tr.body.transfers[0]).toMatchObject({ toFactory: 'Nhà máy A', toDepartment: 'Xưởng Cắt A' });
+    const prof = await admin('GET', '/admin/employees/ST0108');
+    const primary = prof.body.assignments.find((a: any) => a.isPrimary);
+    expect(primary.position).toMatchObject({ factoryName: 'Nhà máy A', unitName: 'Công ty Sơn Tùng' });
+
+    // Chuyển sang vị trí có sẵn ở nhà máy B → lịch sử ghi từ Nhà máy A sang Nhà máy B
+    const tr2 = await admin('POST', '/admin/transfers', { employeeCodes: ['ST0108'], toPositionId: pos.body.position.id });
+    expect(tr2.status).toBe(201);
+    expect(tr2.body.transfers[0]).toMatchObject({ fromFactory: 'Nhà máy A', toFactory: 'Nhà máy B' });
+
+    // Chuyển lại đúng chỗ đang làm → 422, không ghi thêm lịch sử
+    const before = (await admin('GET', '/admin/transfers?employeeCode=ST0108')).body.transfers.length;
+    const same = await admin('POST', '/admin/transfers', { employeeCodes: ['ST0108'], toPositionId: pos.body.position.id });
+    expect(same.status).toBe(422);
+    expect(same.body.code).toBe('ALREADY_AT_TARGET');
+    expect((await admin('GET', '/admin/transfers?employeeCode=ST0108')).body.transfers.length).toBe(before);
+
+    // Vị trí không thuộc nhà máy đã chọn → 422
+    const mismatch = await admin('POST', '/admin/transfers', {
+      employeeCodes: ['ST0215'], toFactoryId: f1.body.factory.id, toPositionId: pos.body.position.id,
+    });
+    expect(mismatch.status).toBe(422);
+    expect(mismatch.body.code).toBe('POSITION_FACTORY_MISMATCH');
+
+    // Nhà máy tạm ngưng không nhận luân chuyển
+    expect((await admin('PUT', `/admin/factories/${f1.body.factory.id}`, { code: 'NM-A', name: 'Nhà máy A', isActive: false })).status).toBe(200);
+    const inactive = await admin('POST', '/admin/transfers', { employeeCodes: ['ST0215'], toFactoryId: f1.body.factory.id, toDepartment: 'Xưởng Cắt A' });
+    expect(inactive.body.code).toBe('FACTORY_INACTIVE');
+
+    // Danh sách có số vị trí / nhân sự; bootstrap trả về nhà máy
+    const list = await admin('GET', '/admin/factories');
+    const b = list.body.factories.find((x: any) => x.code === 'NM-B');
+    expect(b).toMatchObject({ positionCount: 1, memberCount: 1 });
+    const boot = await admin('GET', '/bootstrap');
+    expect(boot.body.factories.map((x: any) => x.code)).toEqual(expect.arrayContaining(['NM-A', 'NM-B']));
+    expect(boot.body.positions.find((p: any) => p.code === 'CHUYEN-B1').factoryName).toBe('Nhà máy B');
+
+    // Gửi thông báo cho cả Nhà máy B: chỉ người làm ở nhà máy B nhận
+    const sendF = await admin('POST', '/notifications/send', {
+      title: 'Họp toàn nhà máy B', body: 'Sáng mai 7h họp đầu ca.', targetType: 'factory', targetValue: f2.body.factory.id, sendPush: false,
+    });
+    expect(sendF.status).toBe(201);
+    expect(sendF.body.recipientCount).toBe(1);
+    const st0108Inbox = await (await as('ST0108'))('GET', '/notifications/my');
+    expect(st0108Inbox.body.notifications.some((n: any) => n.title === 'Họp toàn nhà máy B')).toBe(true);
+    const st0215Inbox = await (await as('ST0215'))('GET', '/notifications/my');
+    expect(st0215Inbox.body.notifications.some((n: any) => n.title === 'Họp toàn nhà máy B')).toBe(false);
+    const sentF = (await admin('GET', '/notifications/sent')).body.announcements.find((a: any) => a.title === 'Họp toàn nhà máy B');
+    expect(sentF.targetValue).toBe('Nhà máy B');
+    expect((await admin('POST', '/notifications/send', { title: 'x', body: 'x', targetType: 'factory' })).body.code).toBe('FACTORY_REQUIRED');
+
+    // Không xóa được nhà máy còn vị trí; xóa vị trí xong thì xóa được
+    expect((await admin('DELETE', `/admin/factories/${f2.body.factory.id}`)).body.code).toBe('FACTORY_IN_USE');
+    const f3 = await admin('POST', '/admin/factories', { code: 'NM-C', name: 'Nhà máy C' });
+    expect((await admin('DELETE', `/admin/factories/${f3.body.factory.id}`)).status).toBe(200);
+  });
+
   it('Gửi thông báo (In-app + Push token) theo nhóm công nhân & đánh dấu đã đọc', async () => {
     const admin = await as('ADMIN');
     const worker = await as('ST0108');
@@ -1240,6 +1327,22 @@ describe('Phân quyền theo user, Luân chuyển bộ phận, Thông báo, Sả
     });
     expect(badOrder.status).toBe(422);
     expect(badOrder.body.code).toBe('ORDER_TYPE_MISMATCH');
+
+    // Số lượng công đoạn không được lớn hơn số lượng đơn
+    const overOp = await admin('POST', '/production/orders', {
+      orderCode: 'PO-BAD-02', orderType: 'may', targetQty: 10,
+      operations: [{ operationId: opRes.body.operation.id, operationCode: 'MAY-TEST99', operationName: 'Tra dây kéo', targetQty: 50 }],
+    });
+    expect(overOp.status).toBe(422);
+    expect(overOp.body.code).toBe('OPERATION_QTY_EXCEEDS_ORDER');
+
+    // Không gửi đơn giá → lấy giá danh mục (2.500đ), không bị 0đ
+    const noPrice = await admin('POST', '/production/orders', {
+      orderCode: 'PO-NOPRICE', orderType: 'may', targetQty: 10,
+      operations: [{ operationId: opRes.body.operation.id, operationCode: 'MAY-TEST99', operationName: 'Tra dây kéo' }],
+    });
+    expect(noPrice.status).toBe(201);
+    expect(noPrice.body.order.operations[0].unitPrice).toBe(2500);
 
     // Tạo đơn hàng May chuẩn targetQty = 100
     const ordRes = await admin('POST', '/production/orders', {

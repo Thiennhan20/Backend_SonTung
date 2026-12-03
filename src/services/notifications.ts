@@ -3,7 +3,7 @@ import type { Queryable } from '../db.js';
 import { audit } from './org.js';
 
 export type AnnouncementCategory = 'general' | 'urgent' | 'payslip' | 'production' | 'ot';
-export type NotificationTargetType = 'all' | 'workers' | 'department' | 'employees';
+export type NotificationTargetType = 'all' | 'workers' | 'department' | 'factory' | 'employees';
 
 export interface SendNotificationInput {
   q: Queryable;
@@ -101,6 +101,19 @@ async function resolveRecipients(
     );
     return rows;
   }
+  if (targetType === 'factory') {
+    // Mọi người đang có phân công (chính hoặc kiêm nhiệm) tại một vị trí thuộc nhà máy
+    const { rows } = await q.query<RecipientRow>(
+      `SELECT e.code, e.name, e.department
+         FROM employees e
+        WHERE e.status <> 'resigned'
+          AND EXISTS (SELECT 1 FROM employee_assignments a JOIN work_positions p ON p.id = a.position_id
+                       WHERE a.employee_code = e.code AND p.factory_id = $1)
+        ORDER BY e.code`,
+      [targetValue],
+    );
+    return rows;
+  }
   if (targetType === 'department') {
     const { rows } = await q.query<RecipientRow>(
       `SELECT code, name, department
@@ -133,6 +146,12 @@ export async function sendNotification(input: SendNotificationInput): Promise<Se
           ? 'Cá nhân chọn lọc'
           : '');
   const recipients = await resolveRecipients(input.q, input.targetType, targetValue, input.targetEmployeeCodes);
+  // Theo nhà máy: targetValue là id → lưu tên nhà máy để màn hình "Đã gửi" hiển thị dễ đọc
+  let storedTargetValue = targetValue;
+  if (input.targetType === 'factory') {
+    const f = (await input.q.query('SELECT name FROM factories WHERE id = $1', [targetValue])).rows[0];
+    storedTargetValue = f?.name ?? targetValue;
+  }
   const annId = newAnnId();
 
   await input.q.query(
@@ -144,7 +163,7 @@ export async function sendNotification(input: SendNotificationInput): Promise<Se
       input.body.trim(),
       category,
       input.targetType,
-      targetValue,
+      storedTargetValue,
       Boolean(input.isPinned),
       input.senderCode,
       input.senderName,

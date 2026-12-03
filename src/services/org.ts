@@ -158,10 +158,12 @@ export type PublicEmployee = ReturnType<typeof publicEmployee>;
 const ASSIGNMENT_SQL = `
   SELECT a.id, a.employee_code, a.position_id, a.title_id, a.is_primary, a.assigned_at,
          p.code AS p_code, p.name AS p_name, p.department AS p_department, p.location AS p_location, p.is_active AS p_active,
+         p.factory_id AS p_factory_id, COALESCE(f.name, '') AS p_factory_name, COALESCE(f.unit_name, '') AS p_unit_name,
          t.code AS t_code, t.name AS t_name, t.base_role AS t_role,
          ARRAY(SELECT permission_key FROM job_title_permissions WHERE title_id = t.id) AS t_perms
     FROM employee_assignments a
     JOIN work_positions p ON p.id = a.position_id
+    LEFT JOIN factories f ON f.id = p.factory_id
     JOIN job_titles t ON t.id = a.title_id`;
 
 export function mapAssignment(r: any) {
@@ -172,7 +174,10 @@ export function mapAssignment(r: any) {
     titleId: r.title_id,
     isPrimary: r.is_primary,
     assignedAt: r.assigned_at,
-    position: { id: r.position_id, code: r.p_code, name: r.p_name, department: r.p_department, location: r.p_location, isActive: r.p_active },
+    position: {
+      id: r.position_id, code: r.p_code, name: r.p_name, department: r.p_department, location: r.p_location, isActive: r.p_active,
+      factoryId: r.p_factory_id ?? null, factoryName: r.p_factory_name ?? '', unitName: r.p_unit_name ?? '',
+    },
     title: { id: r.title_id, code: r.t_code, name: r.t_name, baseRole: r.t_role, permissions: sortPermissions(r.t_perms) },
   };
 }
