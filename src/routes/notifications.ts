@@ -16,7 +16,7 @@ import { sendNotification } from '../services/notifications.js';
 const tags = ['Notifications'];
 
 const AnnouncementCategorySchema = z.enum(['general', 'urgent', 'payslip', 'production', 'ot']);
-const TargetTypeSchema = z.enum(['all', 'workers', 'department', 'employees']);
+const TargetTypeSchema = z.enum(['all', 'workers', 'department', 'factory', 'employees']);
 
 export async function notificationRoutes(fastify: FastifyInstance) {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -214,6 +214,12 @@ export async function notificationRoutes(fastify: FastifyInstance) {
     const b = req.body;
     if (b.targetType === 'department' && !b.targetValue.trim()) {
       throw unprocessable('DEPARTMENT_REQUIRED', 'Vui lòng chọn Bộ phận nhận thông báo.');
+    }
+    if (b.targetType === 'factory') {
+      if (!b.targetValue.trim()) throw unprocessable('FACTORY_REQUIRED', 'Vui lòng chọn Nhà máy nhận thông báo.');
+      if (!(await pool.query('SELECT 1 FROM factories WHERE id = $1', [b.targetValue.trim()])).rowCount) {
+        throw unprocessable('FACTORY_NOT_FOUND', 'Không tìm thấy nhà máy nhận thông báo.');
+      }
     }
     if (b.targetType === 'employees' && (!b.targetEmployeeCodes || b.targetEmployeeCodes.length === 0)) {
       throw unprocessable('EMPLOYEES_REQUIRED', 'Vui lòng chọn ít nhất 1 nhân viên nhận thông báo.');

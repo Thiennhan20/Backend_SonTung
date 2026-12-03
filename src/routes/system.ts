@@ -92,8 +92,12 @@ export async function systemRoutes(fastify: FastifyInstance) {
     const [profile, employees, positions, jobTitles, menus, mealSelections, shiftPlans, departmentStats, scanLogs, otOrders, otPresets, unreadNotifications, myPayslipsCount] = await Promise.all([
       employeeProfile(pool, u.employeeCode),
       employeesQuery,
-      pool.query('SELECT * FROM work_positions ORDER BY department, code').then((r) => r.rows.map((x) => ({
+      pool.query(
+        `SELECT p.*, f.name AS factory_name, f.unit_name AS unit_name
+           FROM work_positions p LEFT JOIN factories f ON f.id = p.factory_id ORDER BY p.department, p.code`,
+      ).then((r) => r.rows.map((x) => ({
         id: x.id, code: x.code, name: x.name, department: x.department, location: x.location, description: x.description, isActive: x.is_active,
+        factoryId: x.factory_id ?? null, factoryName: x.factory_name ?? '', unitName: x.unit_name ?? '',
       }))),
       pool.query(`SELECT t.*, ARRAY(SELECT permission_key FROM job_title_permissions WHERE title_id = t.id) AS perms FROM job_titles t ORDER BY t.code`)
         .then((r) => r.rows.map((x) => ({ id: x.id, code: x.code, name: x.name, baseRole: x.base_role, description: x.description, isSystem: x.is_system, permissions: sortPermissions(x.perms) }))),
@@ -146,6 +150,9 @@ export async function systemRoutes(fastify: FastifyInstance) {
       permissionDetails: PERMISSION_CATALOG.map((p) => ({ key: p.key, labelVi: p.labelVi, descriptionVi: p.descriptionVi, granted: u.permissions.has(p.key) })),
       employees,
       positions,
+      factories: (await pool.query('SELECT * FROM factories ORDER BY unit_name, code')).rows.map((x) => ({
+        id: x.id, code: x.code, name: x.name, unitName: x.unit_name, address: x.address, description: x.description, isActive: x.is_active,
+      })),
       departments,
       jobTitles,
       assignments,

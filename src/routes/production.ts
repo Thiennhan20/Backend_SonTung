@@ -111,7 +111,8 @@ const OrderOperationInput = z.object({
   stt: z.coerce.number().int().min(1).max(100_000).optional().default(1),
   operationCode: Code,
   operationName: z.string().trim().min(1).max(200),
-  unitPrice: z.coerce.number().min(0).max(50_000_000).default(0),
+  /** Bỏ trống = lấy đơn giá hiện hành trong danh mục công đoạn (operationId) */
+  unitPrice: z.coerce.number().min(0).max(50_000_000).optional(),
   targetQty: z.coerce.number().int().min(1).max(1_000_000).optional(),
   note: z.string().trim().max(500).optional().default(''),
 });
@@ -541,6 +542,14 @@ export async function productionRoutes(fastify: FastifyInstance) {
         throw conflict('DUPLICATE_ORDER_OPERATION', `Công đoạn ${o.operationCode} bị lặp trong cùng đơn hàng.`);
       }
       seen.add(o.operationCode);
+      const targetQty = o.targetQty ?? defaultTargetQty;
+      if (targetQty > defaultTargetQty) {
+        throw unprocessable(
+          'OPERATION_QTY_EXCEEDS_ORDER',
+          `Số lượng công đoạn ${o.operationCode} (${targetQty}) không được lớn hơn số lượng đơn hàng (${defaultTargetQty}).`,
+        );
+      }
+      let catalogPrice: number | undefined;
       if (o.operationId) {
         const cat = catById.get(o.operationId);
         if (!cat) throw notFound('OPERATION_NOT_FOUND', `Không tìm thấy công đoạn danh mục ${o.operationCode}.`);
@@ -550,14 +559,16 @@ export async function productionRoutes(fastify: FastifyInstance) {
             `Đơn hàng loại ${orderType === 'may' ? 'May' : 'Wash'} không được gắn công đoạn ${cat.category === 'may' ? 'May' : 'Wash'} (${o.operationCode}).`,
           );
         }
+        catalogPrice = Number(cat.unit_price ?? 0);
       }
       return {
         stt: o.stt ?? idx + 1,
         operationId: o.operationId ?? null,
         operationCode: o.operationCode,
         operationName: o.operationName,
-        unitPrice: roundMoney(o.unitPrice),
-        targetQty: o.targetQty ?? defaultTargetQty,
+        // Quản lý được ghi đè đơn giá riêng cho đơn; không gửi thì lấy giá danh mục
+        unitPrice: roundMoney(o.unitPrice ?? catalogPrice ?? 0),
+        targetQty,
         note: o.note ?? '',
       };
     });
