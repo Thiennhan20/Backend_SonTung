@@ -22,7 +22,7 @@ import {
   buildEmployeesWorkbookBuffer, importEmployeesFromFile,
 } from '../services/excel-employees.js';
 import {
-  auth, Code, DateIso, EmployeeStatusSchema, GenderSchema, OptionalDateIso, OptionalEmail, PermissionKeySchema, RoleSchema,
+  auth, Code, DateIso, EmployeeStatusSchema, GenderSchema, OptionalDateIso, OptionalEmail, OptionalPhone, PermissionKeySchema, RoleSchema,
   ShiftIdSchema, TransferTypeSchema,
 } from '../schemas.js';
 import { sendNotification } from '../services/notifications.js';
@@ -223,7 +223,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
         name: z.string().trim().min(1, 'Họ tên không được để trống').max(200),
         gender: GenderSchema.optional().default(''),
         status: EmployeeStatusSchema.optional().default('active'),
-        phone: z.string().trim().max(24).optional().default(''),
+        phone: OptionalPhone.optional().default(''),
         email: OptionalEmail.optional().default(''),
         dateOfBirth: OptionalDateIso.optional().default(''),
         joinDate: OptionalDateIso.optional().default(''),
@@ -292,7 +292,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
         name: z.string().trim().min(1, 'Họ tên không được để trống').max(200),
         gender: GenderSchema.optional(),
         status: EmployeeStatusSchema.optional(),
-        phone: z.string().trim().max(24).optional(),
+        phone: OptionalPhone.optional(),
         email: OptionalEmail.optional(),
         dateOfBirth: OptionalDateIso.optional(),
         joinDate: OptionalDateIso.optional(),

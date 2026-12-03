@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizePhone } from './lib/phone.js';
 import { PERMISSION_KEYS, ROLES } from './lib/rbac.js';
 import { CUT_GROUPS } from './seed/data.js';
 
@@ -20,6 +21,13 @@ export const OptionalEmail = z
   .trim()
   .max(200)
   .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Email không đúng định dạng');
+/** SĐT không bắt buộc; nếu nhập thì phải gồm 9–12 chữ số, tự chuẩn hóa về dạng 0xxxxxxxxx */
+export const OptionalPhone = z
+  .string()
+  .trim()
+  .max(24)
+  .refine((v) => !normalizePhone(v).error, 'SĐT phải gồm 9–12 chữ số (được có dấu cách, chấm, gạch, hoặc +84)')
+  .transform((v) => normalizePhone(v).value);
 export const ShiftIdSchema = z.enum(['noon', 'afternoon', 'night']);
 export const CategorySchema = z.enum(['savory1', 'savory2', 'noodle', 'veg']);
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
