@@ -1,0 +1,3504 @@
+{
+  "source": {
+    "may": "QT chuan quan co ban (BUTEL + NOI DIA + E3 + ELAND).xls — sheet \"qui trinh chuan\"",
+    "wash": "MA HOA CONG DOAN WASH new.xlsx — sheet \"Quần và áo\""
+  },
+  "may": [
+    {
+      "code": "MAY01",
+      "name": "NHÓM PHỤ, LẤY DẤU",
+      "operations": [
+        {
+          "code": "NLD001",
+          "name": "Lấy dấu thân sau + decuop + passant x2"
+        },
+        {
+          "code": "NLD002",
+          "name": "Lấy dấu thân sau + decuop + passant + đệm PS x2 (E3)"
+        },
+        {
+          "code": "NLD003",
+          "name": "Lấy dấu đáp túi trước x2 (không có túi ĐH)"
+        },
+        {
+          "code": "NLD004",
+          "name": "Lấy dấu đáp túi trước x2 (có túi ĐH)"
+        },
+        {
+          "code": "NLD005",
+          "name": "LD đầu lưng quai dê x1"
+        },
+        {
+          "code": "NLD006",
+          "name": "Lấy dấu lưng trong canh thêu+lấy dấu 2 nhãn (bultel)"
+        },
+        {
+          "code": "NLD007",
+          "name": "Lấy dấu lưng trong (canh thêu)"
+        },
+        {
+          "code": "NLD008",
+          "name": "Lấy dấu lưng trong x3 (lưng trong 3 lá) --E3"
+        },
+        {
+          "code": "NLD009",
+          "name": "Lấy dấu lưng trong x1 (Vải quắn) --E3"
+        },
+        {
+          "code": "NLD010",
+          "name": "Lấy dấu lưng trong +lấy dấu 1 nhãn (nội địa)"
+        },
+        {
+          "code": "NLD011",
+          "name": "LD lưng ngoài + canh khuy x1---Hàng Sandwich"
+        },
+        {
+          "code": "NLD012",
+          "name": "LD miệng túi ĐH x1"
+        },
+        {
+          "code": "NLD013",
+          "name": "Lấy dấu ngang miệng túi sau x2"
+        },
+        {
+          "code": "NLD014",
+          "name": "Lấy dấu tra lưng"
+        },
+        {
+          "code": "NLD015",
+          "name": "LD trang trí BGC (trên thân)"
+        },
+        {
+          "code": "NLD016",
+          "name": "Lấy dấu gắn nhãn PGĐ"
+        },
+        {
+          "code": "NLD017",
+          "name": "Lấy dấu dây kéo PGC (butel)"
+        },
+        {
+          "code": "NLD018",
+          "name": "Lấy dấu thêu chữ C"
+        },
+        {
+          "code": "UCT019",
+          "name": "Ủi se mí BGĐ"
+        },
+        {
+          "code": "UCT020",
+          "name": "Ủi rẽ nối lưng + ép keo nối lưng x2 ---E3"
+        },
+        {
+          "code": "UCT021",
+          "name": "Ủi gấp đôi + cạnh BGC x1"
+        },
+        {
+          "code": "UCT022",
+          "name": "Uỉ PGC trong (gấp 1 cạnh)"
+        },
+        {
+          "code": "UCT023",
+          "name": "Uỉ bạt túi sau x2"
+        },
+        {
+          "code": "UCT024",
+          "name": "Ủi se mí túi sau x2"
+        },
+        {
+          "code": "UCT025",
+          "name": "Uỉ túi đồng hồ x1 (4 cạnh)"
+        },
+        {
+          "code": "UCT026",
+          "name": "Uỉ túi đồng hồ x1 (2 cạnh)"
+        },
+        {
+          "code": "UCT027",
+          "name": "Uỉ nẹp túi sau x2 (ủi gấp nẹp viền miệng túi )"
+        },
+        {
+          "code": "UCT028",
+          "name": "Ủi miệng túi ĐH x1 (ủi gấp miệng + ủi êm)"
+        },
+        {
+          "code": "UCT029",
+          "name": "Uỉ nẹp túi ĐH x1 (nẹp viền miệng túi)"
+        },
+        {
+          "code": "UCT030",
+          "name": "Uỉ miệng túi sau x2 (gấp 1 lần)"
+        },
+        {
+          "code": "UCT031",
+          "name": "Uỉ túi sau hoàn chỉnh x2"
+        },
+        {
+          "code": "UCT032",
+          "name": "Uỉ túi sau hoàn chỉnhx2 (túi cong)"
+        },
+        {
+          "code": "NTP033",
+          "name": "Bấm mổ túi ĐH 1 lớp"
+        },
+        {
+          "code": "NTP034",
+          "name": "Bấm mổ túi ĐH 2 lớp"
+        },
+        {
+          "code": "NTP035",
+          "name": "Cắt + tháo 2đầu lưng (2 đường chỉ)"
+        },
+        {
+          "code": "NTP036",
+          "name": "Cắt + tháo 2đầu lưng (2 đường chỉ)"
+        },
+        {
+          "code": "NTP037",
+          "name": "Cắt + tháo 2đầu lưng (3 đường chỉ)"
+        },
+        {
+          "code": "NTP038",
+          "name": "Cắt + tháo 2đầu lưng (2 đường chỉ)- đầu lưng di tới Pasant"
+        },
+        {
+          "code": "NTP039",
+          "name": "Cắt + tháo 2đầu lưng (3 đường chỉ)- đầu lưng di tới Pasant"
+        },
+        {
+          "code": "NTP040",
+          "name": "Cắt + tháo 2đầu lưng (3 đường chỉ) quai dê"
+        },
+        {
+          "code": "NTP041",
+          "name": "Cắt dây passant x6"
+        },
+        {
+          "code": "NTP042",
+          "name": "Cắt dây passant x7"
+        },
+        {
+          "code": "NTP043",
+          "name": "Cắt dây passant vải nhung (cắt = tay) X4"
+        },
+        {
+          "code": "NTP044",
+          "name": "LD + Cắt dây passant kẹp dây dệt x1 (cắt = tay)"
+        },
+        {
+          "code": "NTP045",
+          "name": "Lộn quần + nhặt chỉ (nhiều chỉ tưa sườn)"
+        },
+        {
+          "code": "NTP046",
+          "name": "Lộn quần + nhặt chỉ"
+        },
+        {
+          "code": "NTP047",
+          "name": "Lộn quần (dài) = (tay)"
+        },
+        {
+          "code": "NTP048",
+          "name": "Lộn quần (quần lửng)= (tay)"
+        },
+        {
+          "code": "NTP049",
+          "name": "Lộn bao tùi trước x2(lót ngắn)"
+        },
+        {
+          "code": "NTP050",
+          "name": "Lộn bao tùi trước x2 (lót dài)"
+        },
+        {
+          "code": "NTP051",
+          "name": "Đo Cắt dây treo x1"
+        },
+        {
+          "code": "NTP052",
+          "name": "Đo cắt đệm nhãn"
+        },
+        {
+          "code": "NTP053",
+          "name": "Gọt đáp túi trước may đan bông x1"
+        },
+        {
+          "code": "NTP054",
+          "name": "Gọt tai lót"
+        },
+        {
+          "code": "NTP055",
+          "name": "Sang dấu nối lưng trong 3 lá x2 (Tomtailor)"
+        },
+        {
+          "code": "NTP056",
+          "name": "Gọt nối lưng trong x2"
+        },
+        {
+          "code": "NTP057",
+          "name": "Phối thân trước + thân sau"
+        },
+        {
+          "code": "NTP058",
+          "name": "Cắt + cột dây phân lót"
+        },
+        {
+          "code": "NTP059",
+          "name": "Cắt dây + Lược dây phân lót"
+        },
+        {
+          "code": "NTP060",
+          "name": "Cắt Lược dây phân lót + phân màu"
+        },
+        {
+          "code": "NTP061",
+          "name": "Tháo dây phân lót + cắt cột 2 dây"
+        },
+        {
+          "code": "NTP062",
+          "name": "Ủi rẽ sườn trước wash"
+        },
+        {
+          "code": "NTP063",
+          "name": "Tách thân sau + tìm số + cột dây x2"
+        },
+        {
+          "code": "NTP064",
+          "name": "Tách thân trước + tìm số + cột dây x2"
+        },
+        {
+          "code": "NTP065",
+          "name": "Tách lưng ngoài + tìm số + cột dây x1"
+        }
+      ]
+    },
+    {
+      "code": "MAY02",
+      "name": "NHÓM LƯNG + TÚI ĐH + BGC + PGD + ĐÁY TRƯỚC",
+      "operations": [
+        {
+          "code": "NML001",
+          "name": "Nối lưng trong + lưng ngoài"
+        },
+        {
+          "code": "NML002",
+          "name": "Nối lưng trong vải quắn x1 ---E3"
+        },
+        {
+          "code": "NML003",
+          "name": "Nối lưng trong x2 -Lưng trong 3 lá nối lại --E3"
+        },
+        {
+          "code": "NML004",
+          "name": "May nhãn lưng trong camel x1"
+        },
+        {
+          "code": "NML005",
+          "name": "May nhãn lưng trong nhỏ x1"
+        },
+        {
+          "code": "NML006",
+          "name": "Gấp 2 đầu May nhãn lưng trong x1"
+        },
+        {
+          "code": "NML007",
+          "name": "Gắn nhãn nhỏ vào nhãn chính x1 ---E3"
+        },
+        {
+          "code": "NML008",
+          "name": "Chay viền lưng trong + xả dây (CỮ)"
+        },
+        {
+          "code": "NBGC009",
+          "name": "VS BGC x1"
+        },
+        {
+          "code": "NBGC010",
+          "name": "VS PGC (VS 1 đoạn)"
+        },
+        {
+          "code": "NBGC011",
+          "name": "VS xung quanh PGC"
+        },
+        {
+          "code": "PGD012",
+          "name": "VS chặn đầu + lộn PGĐ"
+        },
+        {
+          "code": "PGD013",
+          "name": "Gấp đôi + vs xung quang PGĐ"
+        },
+        {
+          "code": "PGD014",
+          "name": "VS BGĐ vô thân"
+        },
+        {
+          "code": "PGD015",
+          "name": "Vs dọc BGĐ"
+        },
+        {
+          "code": "PGD016",
+          "name": "May lộn BGĐ x1"
+        },
+        {
+          "code": "PGD017",
+          "name": "Lược dây kéo vô BGĐ"
+        },
+        {
+          "code": "PGD018",
+          "name": "VS dây kéo vào PGĐ (chỉ nhặt 6-7 mũi/1 cm)"
+        },
+        {
+          "code": "PGD019",
+          "name": "VS dây kéo vào PGĐ (chỉ nhặt 6-7 mũi/1 cm)(kẹp viền lưới)"
+        },
+        {
+          "code": "NDT020",
+          "name": "VS đáy trước x2 (1 đoạn) 1 LỚP"
+        },
+        {
+          "code": "NDT021",
+          "name": "VS đáy trước có tai x2 1 LỚP"
+        },
+        {
+          "code": "NDT022",
+          "name": "VS đáy trước x1 (lần 1) tra BGC 1 LỚP"
+        },
+        {
+          "code": "NDT023",
+          "name": "VS đáy trước x1 (lần 2) tra BGĐ 1 LỚP"
+        },
+        {
+          "code": "NDT024",
+          "name": "VS đáy trước x2 (VS hết đáy) 1 LỚP ĐÁY CONG CÓ GÓC"
+        },
+        {
+          "code": "NDT025",
+          "name": "VS đáy trước hàng E3 (đáy dài) x2"
+        },
+        {
+          "code": "NDT026",
+          "name": "VS đáp túi trước x2"
+        },
+        {
+          "code": "NDT027",
+          "name": "VS nẹp túi trước x2"
+        },
+        {
+          "code": "TDH028",
+          "name": "VS túi đồng hồ 2 cạnh"
+        },
+        {
+          "code": "TDH029",
+          "name": "VS xung quanh túi ĐH x1 (túi 4 cạnh)"
+        },
+        {
+          "code": "TDH030",
+          "name": "VS miệng túi ĐH x1"
+        },
+        {
+          "code": "TDH031",
+          "name": "VS miệng túi sau x2"
+        },
+        {
+          "code": "NDT032",
+          "name": "VS đáy trước hàng E3 (đáy dài) x2"
+        }
+      ]
+    },
+    {
+      "code": "MAY03",
+      "name": "NHÓM THÂN TRƯỚC+ TÚI ĐH",
+      "operations": [
+        {
+          "code": "NDT001",
+          "name": "Ráp nối ngang đáp x2"
+        },
+        {
+          "code": "NDT002",
+          "name": "Diễu ngang đáp x2"
+        },
+        {
+          "code": "NDT003",
+          "name": "Kê nối ngang đáp x2"
+        },
+        {
+          "code": "NDT004",
+          "name": "Chít ben thân trước x4 (đặt rập)---6255401"
+        },
+        {
+          "code": "NDT005",
+          "name": "Diễu ben thân trước x4 (đặt rập)---6255401"
+        },
+        {
+          "code": "NDT007",
+          "name": "May nẹp miệng túi trước x2 + canh nẹp nhọn---1010647"
+        },
+        {
+          "code": "NDT008",
+          "name": "LD chít ben thân trước x2---1010647"
+        },
+        {
+          "code": "NDT009",
+          "name": "Chít ben thân trước x2 (đặt rập) + sang dấu ---1010647"
+        },
+        {
+          "code": "NDT010",
+          "name": "Ủi ben thân trước x2---1010647"
+        },
+        {
+          "code": "NDT011",
+          "name": "LD lót tra vào thân x2"
+        },
+        {
+          "code": "NDT012",
+          "name": "May lộn miệng túi trước + lấy dấu + CANH GÓC BEN x2"
+        },
+        {
+          "code": "NDT013",
+          "name": "Mí âm miệng trước + xoay góc x2"
+        },
+        {
+          "code": "NDT014",
+          "name": "Bấm góc túi trước x2"
+        },
+        {
+          "code": "NDT015",
+          "name": "Lược êm góc tam giác + Lấy dấu x2"
+        },
+        {
+          "code": "NDT016",
+          "name": "Diễu miệng túi trước x2 + vải vặn--1010647"
+        },
+        {
+          "code": "TDH017",
+          "name": "Chạy viền miệng túi ĐH x1 (Cữ)"
+        },
+        {
+          "code": "TDH018",
+          "name": "May cuốn miệng túi đồng hồ x1 (CỮ)"
+        },
+        {
+          "code": "TDH019",
+          "name": "May đột miệng túi ĐH x1"
+        },
+        {
+          "code": "TDH020",
+          "name": "Đóng 1 cạnh túi ĐH số 7"
+        },
+        {
+          "code": "TDH021",
+          "name": "Ráp 1 cạnh túi ĐH x1"
+        },
+        {
+          "code": "TDH022",
+          "name": "Gấp 2 cạnh đóng túi ĐH lên đáp hoàn chỉnh (2K)"
+        },
+        {
+          "code": "TDH023",
+          "name": "Gấp 2 cạnh đóng túi ĐH thẳng lên đáp hoàn chỉnh (có nẹp)"
+        },
+        {
+          "code": "TDH024",
+          "name": "Gấp 2 cạnh đóng túi ĐH lên đáp hoàn chỉnh (có nẹp)"
+        },
+        {
+          "code": "TDH025",
+          "name": "Gấp 2 cạnh đóng túi ĐH lên đáp hoàn chỉnh (Gõ búa)"
+        },
+        {
+          "code": "TDH026",
+          "name": "Gấp + đóng 4 cạnh túi ĐH X1 đá góc"
+        },
+        {
+          "code": "TDH027",
+          "name": "May tam giác miệng túi ĐH x1"
+        },
+        {
+          "code": "TDH028",
+          "name": "Gấp đóng 1 cạnh túi ĐH x1"
+        },
+        {
+          "code": "TDH029",
+          "name": "Định hình túi mổ x1(rập mika+ may 2 cạnh cơi)"
+        },
+        {
+          "code": "TDH030",
+          "name": "Định hình túi DH x 1 (rập mika) 2 lớp"
+        },
+        {
+          "code": "TDH031",
+          "name": "Diễu miệng túi mổ ĐH dưới x1"
+        },
+        {
+          "code": "TDH032",
+          "name": "Diễu khung túi ĐH 3 cạnh x1"
+        },
+        {
+          "code": "TDH033",
+          "name": "Diễu 2 cạnh túi ĐH (lần 2)"
+        },
+        {
+          "code": "TDH034",
+          "name": "Diễu 2 cạnh túi ĐH ( số 7)"
+        },
+        {
+          "code": "TDH035",
+          "name": "Chốt túi ĐH vào đáp x1 (chốt 1 điểm)"
+        },
+        {
+          "code": "TDH036",
+          "name": "Chốt túi ĐH vào đáp x1 (chốt 2 điểm)"
+        },
+        {
+          "code": "DTT037",
+          "name": "May đáp túi trước lên lót x2 (1K)"
+        },
+        {
+          "code": "DTT038",
+          "name": "Ráp nối đáp x2 (đáp cong) giống 6405347"
+        },
+        {
+          "code": "DTT039",
+          "name": "Diễu đáp x2 cong"
+        },
+        {
+          "code": "DTT040",
+          "name": "May đáp túi trước lên lót x2 (1K) vải mềm"
+        },
+        {
+          "code": "DTT041",
+          "name": "May đáp túi trước lên lót x2 (KSĐB)"
+        },
+        {
+          "code": "NTT042",
+          "name": "May nẹp túi trước lên lót x2 (1K)"
+        },
+        {
+          "code": "NTT043",
+          "name": "May nẹp túi trước lên lót x2 (2K)"
+        },
+        {
+          "code": "LTT044",
+          "name": "May lộn bao túi trước x2 (lót túi dài)"
+        },
+        {
+          "code": "LTT045",
+          "name": "May lộn bao túi trước x2 (chỉ nhặt)"
+        },
+        {
+          "code": "LTT046",
+          "name": "May lộn bao túi trước x2"
+        },
+        {
+          "code": "LTT047",
+          "name": "Se diễu lót túi trước x2 (lót túi dài)"
+        },
+        {
+          "code": "LTT048",
+          "name": "Se diễu lót túi trước x2 (chỉ nhặt)"
+        },
+        {
+          "code": "LTT049",
+          "name": "Se diễu lót túi trước x2"
+        },
+        {
+          "code": "LTT050",
+          "name": "VS lót túi trước x2 (lót dài)"
+        },
+        {
+          "code": "LTT051",
+          "name": "Chốt 2 bên lót túi x2 -Giống 3702339"
+        },
+        {
+          "code": "MTT052",
+          "name": "May lộn miệng túi trước x2"
+        },
+        {
+          "code": "MTT053",
+          "name": "May lộn miệng túi trước x2"
+        },
+        {
+          "code": "MTT054",
+          "name": "Diễu miệng túi trước x2"
+        },
+        {
+          "code": "MTT055",
+          "name": "Diễu miệng túi trước x2"
+        },
+        {
+          "code": "MTT056",
+          "name": "Diễu miệng túi trước x2 (lần 2)"
+        },
+        {
+          "code": "MTT057",
+          "name": "Xổ + viền kẹp dây tape miệng túi trước + cắt x2"
+        },
+        {
+          "code": "DHLT058",
+          "name": "Định hình lót túi vào thân trước (lót túi ngắn)"
+        },
+        {
+          "code": "DHLT059",
+          "name": "Định hình lót túi vào thân trước + sang dấu đáp"
+        },
+        {
+          "code": "MTT060",
+          "name": "Định hình lót túi vào thân trước (lót túi dài) x2"
+        },
+        {
+          "code": "MTT061",
+          "name": "Định hình lót túi vào thân trước + gắn passant x2"
+        },
+        {
+          "code": "BNVB068",
+          "name": "Bỏ 3 nhãn vô bao"
+        },
+        {
+          "code": "GNS069",
+          "name": "Gắn nhãn sườn + canh"
+        },
+        {
+          "code": "L2N070",
+          "name": "Lược 2 nhãn"
+        },
+        {
+          "code": "L3N071",
+          "name": "Lược 3 nhãn"
+        },
+        {
+          "code": "L3N072",
+          "name": "Bỏ nhãn vô bao + lược nhãn x3 ----E3"
+        },
+        {
+          "code": "MNBGĐ073",
+          "name": "May nhãn 4 cạnh vào PGĐ"
+        },
+        {
+          "code": "TDK074",
+          "name": "Tra dây kéo vào PGC(dây kéo cuộn)"
+        },
+        {
+          "code": "TDK075",
+          "name": "Tra dây kéo vào PGC(dây kéo rời)"
+        },
+        {
+          "code": "PGD078",
+          "name": "Xổ + Viền bọc PGĐ x1 (cữ)"
+        },
+        {
+          "code": "PGD079",
+          "name": "Xổ + Cuốn viền cạnh PGC (Cữ)"
+        },
+        {
+          "code": "HCTT080",
+          "name": "Tra PGC vô TT + diễu cạnh (# 488105)"
+        },
+        {
+          "code": "HCTT081",
+          "name": "Tra PGC vô TT + diễu cạnh + Ld đuôi dây kéo"
+        },
+        {
+          "code": "HCTT082",
+          "name": "Diễu 2K PGC thành phẩm"
+        },
+        {
+          "code": "HCTT083",
+          "name": "Diễu 2K PGC thành phẩm (Bultel)"
+        },
+        {
+          "code": "HCTT084",
+          "name": "Diễu PGC tp (rập) kẹp 2 BGC (# 488105)"
+        },
+        {
+          "code": "HCTT085",
+          "name": "Diễu BGC TP + có tai"
+        },
+        {
+          "code": "HCTT086",
+          "name": "May 1 thân vào PGĐ---NĐ"
+        },
+        {
+          "code": "HCTT087",
+          "name": "May 1 thân vào PGĐ---BT"
+        },
+        {
+          "code": "HCTT088",
+          "name": "Lược đầu paget chiếc vào thân (488105)"
+        },
+        {
+          "code": "HCTT089",
+          "name": "Gấp chốt paget vào thân (lót dài, nhét lót vào trong)"
+        },
+        {
+          "code": "HCTT090",
+          "name": "Dieãu PGC TP (có đường nối DC + lấy dấu)+BGC ngược bên + cắt chỉ---3704435--nhóm BG ngược"
+        },
+        {
+          "code": "HCTT092",
+          "name": "Ráp đáy x1 + Ngược dưới lên"
+        },
+        {
+          "code": "HCTT093",
+          "name": "Diễu đáy x1 + tém chỉ + kéo đầu dây kéo ---3704435"
+        },
+        {
+          "code": "HCTT094",
+          "name": "Ráp BGC vào TT x1 (cong) (rập mica)---1008146"
+        },
+        {
+          "code": "HCTT095",
+          "name": "Gọt góc cong BGC ---1008146"
+        },
+        {
+          "code": "HCTT096",
+          "name": "Mí âm BGC x1 ------1008146"
+        },
+        {
+          "code": "HCTT097",
+          "name": "Ủi êm BGC x1---1008146"
+        },
+        {
+          "code": "HCTT098",
+          "name": "LD BGC nhỏ đường cong ---1008146"
+        },
+        {
+          "code": "HCTT100",
+          "name": "Chốt đầu BGC + may xung quanh BGC ---1008146"
+        },
+        {
+          "code": "HCTT101",
+          "name": "Vaét soå BGC x1 (cầm cả thân)---1008146"
+        },
+        {
+          "code": "HCTT102",
+          "name": "Ráp đáy x1 + ngược bên --1010647"
+        },
+        {
+          "code": "HCTT103",
+          "name": "Diễu đáy trước + ngược + kéo DK --ngược bên --1010647"
+        },
+        {
+          "code": "HCTT104",
+          "name": "LD + Kê Diễu đáy số 7 (Nội địa)"
+        },
+        {
+          "code": "HCTT105",
+          "name": "LD + Kê Diễu đáy số 7"
+        },
+        {
+          "code": "HCTT106",
+          "name": "LD + kê đáy số 7 ( lần 1 )"
+        },
+        {
+          "code": "HCTT107",
+          "name": "Diễu kê đáy ( lần 2 )"
+        },
+        {
+          "code": "HCTT108",
+          "name": "LD + Kê Diễu đáy 2 Kim (#488435)"
+        },
+        {
+          "code": "HCTT109",
+          "name": "Diễu đáy giữa 2k"
+        },
+        {
+          "code": "HCTT110",
+          "name": "LD + kê Diễu đáy 1K quay đầu"
+        }
+      ]
+    },
+    {
+      "code": "MAY04",
+      "name": "NHÓM THÂN SAU",
+      "operations": [
+        {
+          "code": "NTS001",
+          "name": "May cuốn miệng túi sau x2 (SD rập mêka)"
+        },
+        {
+          "code": "NTS002",
+          "name": "May cuốn miệng túi sau x2 (SD rập mêka)"
+        },
+        {
+          "code": "NTS003",
+          "name": "May cuốn miệng túi sau (gấp 3 lần) x2 (SD rập mêka)"
+        },
+        {
+          "code": "NTS004",
+          "name": "VS ngang túi sau 1 đoạn cong x2 ---E3"
+        },
+        {
+          "code": "NTS005",
+          "name": "VS 2 cạnh túi sau x2"
+        },
+        {
+          "code": "NTS006",
+          "name": "VS ráp phối túi sau x2 --6255401"
+        },
+        {
+          "code": "NTS007",
+          "name": "Diễu phối túi sau x2---6255401"
+        },
+        {
+          "code": "NTS008",
+          "name": "VS nẹp miệng túi sau phải x2 đường--6255401"
+        },
+        {
+          "code": "NTS009",
+          "name": "Tra nẹp miệng túi sau phải x1 (Cong + có góc)----6255401"
+        },
+        {
+          "code": "NTS010",
+          "name": "VS tra nẹp miệng túi sau phải x1--6255401"
+        },
+        {
+          "code": "NTS011",
+          "name": "Gọt 1 bên nẹp túi phải x1--6255401"
+        },
+        {
+          "code": "NTS012",
+          "name": "Lộn + Se mí miệng túi sau phải x1--6255401"
+        },
+        {
+          "code": "NTS013",
+          "name": "May miệng túi ĐH sau x1--6255401"
+        },
+        {
+          "code": "NTS014",
+          "name": "Ủi 4 cạnh túi ĐH sau x1 --6255401"
+        },
+        {
+          "code": "NTS016",
+          "name": "VS decuop thân sau x2 (canh decuop nhỏ + cong)--6255401"
+        },
+        {
+          "code": "NTS017",
+          "name": "Diễu deucop thân sau x2 ---6255401"
+        },
+        {
+          "code": "NTS018",
+          "name": "VS đáy sau x1 (canh decuop nhỏ) + 2 ngã tư--6255401"
+        },
+        {
+          "code": "NTS019",
+          "name": "Diễu đáy sau --6255401"
+        },
+        {
+          "code": "NTS020",
+          "name": "Ráp ngang túi sau x2 (nối túi) Rập"
+        },
+        {
+          "code": "NTS021",
+          "name": "Ráp ngang túi sau x2 (nối túi) Rập"
+        },
+        {
+          "code": "NTS022",
+          "name": "Diễu miệng túi sau x2 (lần 2 )"
+        },
+        {
+          "code": "NTS023",
+          "name": "Diễu miệng túi sau x2 (chỉ đôi)"
+        },
+        {
+          "code": "NTS024",
+          "name": "VS decuop thân sau"
+        },
+        {
+          "code": "NTS025",
+          "name": "Diễu deucop thân sau x2"
+        },
+        {
+          "code": "NTS026",
+          "name": "Cuốn decoup thân sau x2"
+        },
+        {
+          "code": "NTS027",
+          "name": "VS đáy sau + đáy nhọn"
+        },
+        {
+          "code": "NTS028",
+          "name": "Diễu đáy sau"
+        },
+        {
+          "code": "NTS029",
+          "name": "VS đáy sau"
+        },
+        {
+          "code": "NTS030",
+          "name": "Diễu đáy sau"
+        },
+        {
+          "code": "NTS031",
+          "name": "Ráp decuop nhỏ x2 ---6255401"
+        },
+        {
+          "code": "NTS032",
+          "name": "Diễu decuop nhỏ x2 (1 đoạn khó may)---6255401"
+        },
+        {
+          "code": "NTS033",
+          "name": "LD decuop nhỏ x2 --6255401"
+        },
+        {
+          "code": "NTS034",
+          "name": "Gọt đáy cuốn decuop x1"
+        },
+        {
+          "code": "NTS035",
+          "name": "Cuốn đáy sau"
+        },
+        {
+          "code": "NTS036",
+          "name": "Đóng túi đồng hồ túi sau phải x1 (cầm cả thân sau)---6255401"
+        },
+        {
+          "code": "NTS037",
+          "name": "Diễu kẹp lót trang trí decup 2K x1 (# 488405 cũ )"
+        },
+        {
+          "code": "NTS038",
+          "name": "Lược dây chống giãn thân sau (cữ)"
+        },
+        {
+          "code": "NTS039",
+          "name": "Lược miếng phối decuop x2 (#488405 cũ)"
+        },
+        {
+          "code": "NTS040",
+          "name": "Gấp + Lược miếng đệm vào decuop thân sau x2"
+        },
+        {
+          "code": "NTS041",
+          "name": "Nhúng lưng thân sau"
+        },
+        {
+          "code": "NTS042",
+          "name": "Nhúng lưng thân sau (1KMX)"
+        },
+        {
+          "code": "NTS043",
+          "name": "Nhún vòng lưng"
+        },
+        {
+          "code": "NTS044",
+          "name": "Nhún vòng lưng (1KMX)"
+        },
+        {
+          "code": "NTS045",
+          "name": "Lược nhún thân trước + kéo đầu DK nhún móc xích + CC"
+        },
+        {
+          "code": "NTS046",
+          "name": "Ráp 1 đoạn chữ C túi sau x1 ----"
+        },
+        {
+          "code": "NTS047",
+          "name": "Đóng túi sau lần 1 x2"
+        },
+        {
+          "code": "NTS048",
+          "name": "Đóng túi sau lần 2 x2 (đặt rập)"
+        },
+        {
+          "code": "NTS049",
+          "name": "Đóng túi sau lần 1 x2 (túi chữ C) => 488845"
+        },
+        {
+          "code": "NTS050",
+          "name": "Đóng túi sau lần 2 đặt rập x2 (túi chữ C)=>488845"
+        },
+        {
+          "code": "NTS051",
+          "name": "Đóng túi sau lần 1 x2 (túi chư C) (kê bao nilon 4 góc mặt ngoài)"
+        },
+        {
+          "code": "NTS052",
+          "name": "Đóng túi sau 2K (Butel Hattric) => 688495"
+        },
+        {
+          "code": "NTS053",
+          "name": "Đóng túi sau 2K (chữ C) => 488435"
+        },
+        {
+          "code": "NTS054",
+          "name": "Đóng túi sau 2K(chữ C)có nẹp dày miệng túi =>488815"
+        },
+        {
+          "code": "NTS055",
+          "name": "Đóng túi sau lần 1 (đóng 3 cạnh) => 488105"
+        },
+        {
+          "code": "NTS056",
+          "name": "Đóng túi sau + kê chân vịt ---E3"
+        },
+        {
+          "code": "NTS057",
+          "name": "VS đệm 4 cạnh x2 =>6205826"
+        },
+        {
+          "code": "NTS058",
+          "name": "Chốt VS đệm túi sau x2 (8đ) + Cắt chỉ sạch=>6205826"
+        },
+        {
+          "code": "NTS059",
+          "name": "May đệm vào thân sau x2 (canh cữ) may 1 đường ngang"
+        },
+        {
+          "code": "NTS060",
+          "name": "Đóng túi sau lần 1 (vén đệm) =>6205931"
+        },
+        {
+          "code": "NTS061",
+          "name": "Đóng túi sau lần 2 (vén đệm) =>6205931"
+        },
+        {
+          "code": "NTS062",
+          "name": "Nối đệm passant x1"
+        },
+        {
+          "code": "NTS063",
+          "name": "Ép dây đệm Passant x3 (cữ)"
+        },
+        {
+          "code": "NTS064",
+          "name": "Đo cắt đệm passant x2"
+        },
+        {
+          "code": "NTS065",
+          "name": "Gấp + lược chân đệm PS x2"
+        },
+        {
+          "code": "NTS066",
+          "name": "Lược nhún thân sau + passant x3"
+        },
+        {
+          "code": "NTS067",
+          "name": "Lược nhún thân sau + passant x3 (Đối chiều)"
+        }
+      ]
+    },
+    {
+      "code": "MAY05",
+      "name": "NHÓM LẮP RÁP",
+      "operations": [
+        {
+          "code": "HCS001",
+          "name": "VS3C sườn thân trước x2 (quần dài)"
+        },
+        {
+          "code": "HCS002",
+          "name": "VS3C sườn thân sau x2 (quần dài)"
+        },
+        {
+          "code": "HCS003",
+          "name": "VS3C sườn thân trước x2 (quần lửng)"
+        },
+        {
+          "code": "HCS004",
+          "name": "VS3C sườn thân sau x2 (quần lửng)"
+        },
+        {
+          "code": "HCS005",
+          "name": "VS3C sườn thân trước x2 (quần short)"
+        },
+        {
+          "code": "HCS006",
+          "name": "VS3C sườn thân sau x2 (quần short)"
+        },
+        {
+          "code": "HCS007",
+          "name": "VS sườn TT x2(kẹp viền lưới)(6 mui/1cm)=>488405"
+        },
+        {
+          "code": "HCS008",
+          "name": "VS sườn TS x2 (kẹp viền lưới)(6 mũi/1cm)=>488405"
+        },
+        {
+          "code": "HCS009",
+          "name": "VS sườn ngoài x2 (quần short)"
+        },
+        {
+          "code": "HCS010",
+          "name": "Ráp sườn ngoài x2 (canh 2 bên) (Nội địa)"
+        },
+        {
+          "code": "HCS011",
+          "name": "Ráp sườn ngoài x2 (canh 2 bên) + ( kẹp viền lưới , 8 mũi/ cm)"
+        },
+        {
+          "code": "HCS012",
+          "name": "Ráp sườn ngoài x2 ( 8 mũi/ cm) lần 1"
+        },
+        {
+          "code": "HCS013",
+          "name": "Ráp sườn lần 2"
+        },
+        {
+          "code": "HCS014",
+          "name": "VS sườn ngoài x2 (quần lửng)"
+        },
+        {
+          "code": "HCG015",
+          "name": "Ráp giàng trong (quần dài)"
+        },
+        {
+          "code": "HCG016",
+          "name": "Ráp giàng trong (ráp quay đầu )=>6205931"
+        },
+        {
+          "code": "HCG017",
+          "name": "Diễu 2K giang trong (quần dài)"
+        },
+        {
+          "code": "HCG018",
+          "name": "Diễu 2K giang trong (luồn ống)"
+        },
+        {
+          "code": "HCG019",
+          "name": "Cuốn giàng trong (quần dài)"
+        },
+        {
+          "code": "HCG020",
+          "name": "Cuốn giàng trong (luồn ống)=>6205905"
+        },
+        {
+          "code": "HCG021",
+          "name": "VS giàng trong (quần lửng) => 698835"
+        },
+        {
+          "code": "HCG022",
+          "name": "Diễu giàng quần lửng => 698835"
+        },
+        {
+          "code": "HCG023",
+          "name": "Cuốn giàng trong (quần lửng)"
+        },
+        {
+          "code": "HCG024",
+          "name": "VS giang trong (quần short) =>SJW-297"
+        },
+        {
+          "code": "HCG025",
+          "name": "Diễu giàng trong (quần short) => SJW-297"
+        },
+        {
+          "code": "HCS026",
+          "name": "Diễu 1 đoạn sườn x2 (diễu 1 kim)"
+        },
+        {
+          "code": "HCS027",
+          "name": "Diễu 1 đoạn sườn x2 (diễu 2 kim)"
+        },
+        {
+          "code": "DTAPE028",
+          "name": "Xả dây viền sườn x2"
+        },
+        {
+          "code": "DTAPE029",
+          "name": "Lược dây viền kim tuyến vào sườn x2 + kiểm dây"
+        },
+        {
+          "code": "DTAPE030",
+          "name": "Cắt nhiệt dây sườn x2"
+        },
+        {
+          "code": "DTAPE031",
+          "name": "VS sườn kẹp dây gân x2 (Canh chỉ lược viền)+canh chỉ lược dây viền"
+        },
+        {
+          "code": "DTAPE032",
+          "name": "Diễu 1 đoạn sườn ngoài x2 + nhốt dây"
+        },
+        {
+          "code": "DTAPE033",
+          "name": "Xổ + phân loại dây x2"
+        },
+        {
+          "code": "DTAPE034",
+          "name": "LD dây dệt 4đ x2"
+        },
+        {
+          "code": "DTAPE035",
+          "name": "Chạy viền vào thân trước x2+ vải giãn+dây đôi"
+        },
+        {
+          "code": "DTAPE036",
+          "name": "Xổ + phân loại dây + Ép dây viền sườn x2"
+        },
+        {
+          "code": "DTAPE037",
+          "name": "LD dây dệt 4đ x2"
+        },
+        {
+          "code": "DTAPE038",
+          "name": "Xổ + chạy viền sườn quần x2 + tháo dây Cữ"
+        },
+        {
+          "code": "DTAPE039",
+          "name": "Xổ + phân loại dây + Ép dây viền sườn x2"
+        },
+        {
+          "code": "DTAPE040",
+          "name": "LD dây dệt 4đ x2"
+        },
+        {
+          "code": "DTAPE041",
+          "name": "Xổ + chạy viền sườn quần x2 (dây mềm)"
+        },
+        {
+          "code": "DTAPE042",
+          "name": "LD dây sườn x2 ( 6 dấu 2 bên) + lựa size"
+        },
+        {
+          "code": "DTAPE044",
+          "name": "Chạy viền sườn ngoài x2 (viền hết) + cắt => Cữ"
+        },
+        {
+          "code": "DTAPE045",
+          "name": "Xổ + phân loại dây+ ép dây 2 lần"
+        },
+        {
+          "code": "DTAPE046",
+          "name": "LD dây dệt 4đ x2"
+        },
+        {
+          "code": "DTAPE047",
+          "name": "Vs sườn lần 1"
+        },
+        {
+          "code": "DTAPE048",
+          "name": "Chạy dây sườn (lần 1) + cắt"
+        },
+        {
+          "code": "DTAPE049",
+          "name": "Vs sườn lần 2 (LUỒN)"
+        },
+        {
+          "code": "DTAPE050",
+          "name": "Chạy dây sườn (lần 2) (LUỒN) +cắt + lộn"
+        },
+        {
+          "code": "DTAPE051",
+          "name": "Xổ + phân loại dây x2"
+        },
+        {
+          "code": "DTAPE052",
+          "name": "LD dây dệt 4đ x2"
+        },
+        {
+          "code": "DTAPE054",
+          "name": "Chạy viền hết sườn ngoài x2"
+        },
+        {
+          "code": "DTAPE055",
+          "name": "Xổ + phân loại dây x2"
+        },
+        {
+          "code": "DTAPE056",
+          "name": "LD dây dệt 4đ x2"
+        },
+        {
+          "code": "DTAPE057",
+          "name": "Chạy viền hết sườn ngoài x2"
+        },
+        {
+          "code": "DTAPE058",
+          "name": "Chốt dây tape lưng x2 (Chốt chữ U )"
+        },
+        {
+          "code": "DTAPE059",
+          "name": "Chốt dây tape lai x2"
+        },
+        {
+          "code": "HCS060",
+          "name": "LD + Gắn dây treo bên sườn"
+        },
+        {
+          "code": "HCS061",
+          "name": "Nhún lưng thân sau + passant x3"
+        },
+        {
+          "code": "HCS062",
+          "name": "Lược nhãn size vô nhãn chính x2"
+        },
+        {
+          "code": "HCS063",
+          "name": "Bỏ bao nhãn dài + lược"
+        },
+        {
+          "code": "HCS064",
+          "name": "Lược nhãn size + nhãn dài (canh giữa)"
+        },
+        {
+          "code": "HCS065",
+          "name": "Gắn nhãn vô lưng + lựa size"
+        },
+        {
+          "code": "HCL066",
+          "name": "LD + Tra lưng hoàn chỉnh + phối lưng (2K) Nội địa"
+        },
+        {
+          "code": "HCL067",
+          "name": "LD + Tra lưng hoàn chỉnh + phối lưng (3K) Nội địa"
+        },
+        {
+          "code": "HCL068",
+          "name": "LD + Tra lưng hoàn chỉnh + phối lưng (2K) Butel"
+        },
+        {
+          "code": "HCL069",
+          "name": "LD+Tra lưng hoàn chỉnh + phối lưng (2K) + kẹp viền"
+        },
+        {
+          "code": "HCL070",
+          "name": "LD + Tra lưng hoàn chỉnh + phối lưng (3K)=>488125"
+        },
+        {
+          "code": "HCL071",
+          "name": "LD + Tra lưng hoàn chỉnh + phối lưng (3K)+kẹp viền"
+        },
+        {
+          "code": "HCL072",
+          "name": "LD + Tra lưng hoàn chỉnh + phối lưng (4K)"
+        },
+        {
+          "code": "HCL073",
+          "name": "LD + Phối lưng + Tra lưng 2K (vén nhãn x2)"
+        },
+        {
+          "code": "HCL074",
+          "name": "LD + Phối lưng + Tra lưng 3K (vén nhãn x2 )"
+        },
+        {
+          "code": "HCL076",
+          "name": "Gối đầu lưng x2 (gối bọc 2 đầu) có dây viền + 3 cạnh"
+        },
+        {
+          "code": "HCL077",
+          "name": "Gối đầu lưng 2 cạnh có dây viền x2"
+        },
+        {
+          "code": "HCL078",
+          "name": "Diễu đầu lưng đường giữa cùng chỉ x2"
+        },
+        {
+          "code": "HCL079",
+          "name": "Diễu đầu lưng đường giữa cùng chỉ x2 (khác chân vịt)"
+        },
+        {
+          "code": "HCL080",
+          "name": "Diễu đầu lưng đường giữa khác màu chỉ x2"
+        },
+        {
+          "code": "HCL081",
+          "name": "Gối đầu lưng x2"
+        },
+        {
+          "code": "HCL082",
+          "name": "Diễu đầu lưng đường giữa cùng màu chỉ x2"
+        },
+        {
+          "code": "HCL083",
+          "name": "Diễu đầu lưng đường giữa khác màu chỉ x2"
+        },
+        {
+          "code": "HCL084",
+          "name": "Gối đầu lưng x2 (Gối 2 bên + dài tới Passant)"
+        },
+        {
+          "code": "HCL085",
+          "name": "Gối đầu lưng x2 (Gối 2 bên + dài tới Passant + quai dê)"
+        },
+        {
+          "code": "HCL086",
+          "name": "Gối đầu lưng x2 (1 bên dài) + ngược BGC dễ sụp mí"
+        },
+        {
+          "code": "HCL087",
+          "name": "Diễu đầu lưng đường giữa cùng màu chỉ x2 (dài tới PS)"
+        },
+        {
+          "code": "HCL088",
+          "name": "Diễu đầu lưng đường giữa khác màu chỉ x2 (dài tới PS)"
+        },
+        {
+          "code": "HCL089",
+          "name": "Diễu đầu lưng cùng chỉ x4đ (1 bên dài)---1010647"
+        },
+        {
+          "code": "HCL090",
+          "name": "Chốt đầu lưng cùng chỉ x4đ---1010599"
+        },
+        {
+          "code": "HCL091",
+          "name": "Chạy kansai lưng lần 2 + cắt chỉ đầu ra (Do máy lưng thẳng)---nhấc chân vịt đầu vào + đầu ra kéo chỉ --1010647"
+        },
+        {
+          "code": "HCL092",
+          "name": "Chạy kansai lưng lần 2 + cắt chỉ đầu ra"
+        },
+        {
+          "code": "LAI093",
+          "name": "May lai x2 ( Nội địa)"
+        },
+        {
+          "code": "LAI094",
+          "name": "May lai x2 (Butel)"
+        },
+        {
+          "code": "LAI095",
+          "name": "May lai x2"
+        },
+        {
+          "code": "LAI096",
+          "name": "May lai x2 (Cuốn giàng & lai to )"
+        },
+        {
+          "code": "LAI097",
+          "name": "LD + May lai x2 + May nối đoạn xẻ tà --1955-1305"
+        },
+        {
+          "code": "LAI098",
+          "name": "LD + May lai váy có tà sau x1 (Có phim) + 20đ hỗ trợ ---1010599"
+        },
+        {
+          "code": "LAI099",
+          "name": "VS lai x2"
+        },
+        {
+          "code": "LAI100",
+          "name": "Xén lai x2"
+        },
+        {
+          "code": "LAI101",
+          "name": "Xén lai x2 ( canh bọ lai )"
+        }
+      ]
+    },
+    {
+      "code": "MAY06",
+      "name": "NHÓM CHUYÊN DÙNG",
+      "operations": [
+        {
+          "code": "NDB001",
+          "name": "Đóng bọ (1 bọ) (bọ ngắn)"
+        },
+        {
+          "code": "NDB002",
+          "name": "Đóng bọ (1 bọ)(bọ dài)"
+        },
+        {
+          "code": "NDB003",
+          "name": "Đóng bọ sườn trong x2"
+        },
+        {
+          "code": "NDB004",
+          "name": "Đóng bọ túi ĐH x2 (đóng 2 lượt)"
+        },
+        {
+          "code": "NDB005",
+          "name": "Bọ nhãn lưng(2 bọ)"
+        },
+        {
+          "code": "NDB006",
+          "name": "Bọ viền lưng x5"
+        },
+        {
+          "code": "NPS007",
+          "name": "Xén dây pasant x1"
+        },
+        {
+          "code": "NPS008",
+          "name": "Nối dây passant (tính 1 sp)"
+        },
+        {
+          "code": "NPS009",
+          "name": "Nối + Chạy dây passant x6 (CHỈ ĐÔI)"
+        },
+        {
+          "code": "NPS010",
+          "name": "Nối + Chạy dây passant x6"
+        },
+        {
+          "code": "NPS011",
+          "name": "Chạy dây Passsant kẹp nhãn x1 ( tính 1 dây /4)"
+        },
+        {
+          "code": "NPS012",
+          "name": "Chạy dây pasant x4"
+        },
+        {
+          "code": "NPS013",
+          "name": "Chạy dây pasant x1 (dây dài)"
+        },
+        {
+          "code": "NPS014",
+          "name": "Gấp + chốt đầu PS x1 =>6405432"
+        },
+        {
+          "code": "NPS015",
+          "name": "LD chân PS + dấu sườn x1 =>6405432"
+        },
+        {
+          "code": "NPS016",
+          "name": "Cắt dây passant (bằng máy) x6"
+        },
+        {
+          "code": "NPS017",
+          "name": "Cắt dây passant (bằng máy) x7"
+        },
+        {
+          "code": "NPS018",
+          "name": "Cắt dây passant x4 (cắt = tay theo chiều tuyết)"
+        },
+        {
+          "code": "NPS019",
+          "name": "Cắt dây passant x1 (dây dài)"
+        },
+        {
+          "code": "DPS020",
+          "name": "Đính dây passant x5 (thủ công, canh PS)gấp 1 con ps"
+        },
+        {
+          "code": "DPS021",
+          "name": "Đính dây passant x6 (thủ công + có dây dệt +canh dấu 2 màu chỉ"
+        },
+        {
+          "code": "DPS022",
+          "name": "Đính dây passant x6 (thủ công , có dây dệt + canhdấu) + 2 màu chi"
+        },
+        {
+          "code": "DPS023",
+          "name": "Đính dây passant x6 (thủ công , có dây dệt canh dấu + vén nhãn)"
+        },
+        {
+          "code": "DPS024",
+          "name": "Đính dây passant x6 (thủ công + canh dấu)"
+        },
+        {
+          "code": "DPS025",
+          "name": "Đính dây passant x6 (thủ công + canh dấu)"
+        },
+        {
+          "code": "DPS026",
+          "name": "Đính dây passant x6 (thủ công + canh dấu + đối chiều)"
+        },
+        {
+          "code": "DPS027",
+          "name": "Đính dây passant x8 (thủ công + canh dấu + 1 passant chữ )"
+        },
+        {
+          "code": "DPS028",
+          "name": "Đính dây passant x5 (thủ công)"
+        },
+        {
+          "code": "NTK029",
+          "name": "Thùa khuy mắt phụng đầu lưng"
+        },
+        {
+          "code": "TCC030",
+          "name": "Chạy lập trình thêu chữ C túi sau"
+        },
+        {
+          "code": "BDK031",
+          "name": "Bấm răng đuôi dây kéo + Bấm răng đầu dây kéo"
+        },
+        {
+          "code": "BDK032",
+          "name": "Chặt dây kéo"
+        },
+        {
+          "code": "BDK033",
+          "name": "Cắt dây kéo"
+        },
+        {
+          "code": "BDK034",
+          "name": "Bấm đuôi dây kéo (gắn đầu kéo)"
+        },
+        {
+          "code": "BDK035",
+          "name": "Bấm đầu dây kéo"
+        }
+      ]
+    },
+    {
+      "code": "MAY07",
+      "name": "NHÓM HOÀN THÀNH",
+      "operations": [
+        {
+          "code": "NDN001",
+          "name": "Lấy dấu + đóng nút lưng x1"
+        },
+        {
+          "code": "NDN002",
+          "name": "Đục lỗ x1"
+        },
+        {
+          "code": "NDN003",
+          "name": "LD + Đóng nút lưng trong x1 (gấp mép lưng) hàng baby E3"
+        },
+        {
+          "code": "NDN004",
+          "name": "Đóng nút revet x1"
+        },
+        {
+          "code": "NDN005",
+          "name": "Đóng nút revet (1 nút + canh chữ)"
+        },
+        {
+          "code": "NDN006",
+          "name": "Đóng river x1 (nếu quần chỉ có 1 nút, sử dụng cối khác)"
+        },
+        {
+          "code": "NDN007",
+          "name": "Quấn chân nút x1 (tay)"
+        },
+        {
+          "code": "NDN008",
+          "name": "May nhãn da lập trình"
+        },
+        {
+          "code": "NDN009",
+          "name": "Khâu logo x2 ( 2 lỗ) = tay => 6205931"
+        },
+        {
+          "code": "NDN010",
+          "name": "May nhãn da lượn sóng ---1K"
+        },
+        {
+          "code": "NDN011",
+          "name": "May nhãn da lượn sóng---LẬP TRÌNH"
+        },
+        {
+          "code": "NDN012",
+          "name": "May nhãn da 2 cạnh"
+        },
+        {
+          "code": "NDN013",
+          "name": "May nhãn da 4 cạnh"
+        },
+        {
+          "code": "CPS014",
+          "name": "Cắt chỉ thành phẩm quần (Quần 5 túi cơ bản)"
+        },
+        {
+          "code": "CPS015",
+          "name": "Cắt passant hàng thành phẩm X5"
+        },
+        {
+          "code": "CPS016",
+          "name": "Cắt passant hàng thành phẩm X6 (to bản 2cm)"
+        },
+        {
+          "code": "CC017",
+          "name": "Gọt đệm túi sau x4"
+        },
+        {
+          "code": "UTP018",
+          "name": "Ui quần thành phẩm (Quần cơ bản 5 túi+ ủi se sườn )"
+        },
+        {
+          "code": "UTP019",
+          "name": "Ui quần thành phẩm (Ủi 1 số điểm) => Camel"
+        },
+        {
+          "code": "UXL020",
+          "name": "Ủi xử lý lưng"
+        },
+        {
+          "code": "UXL021",
+          "name": "Ủi xử lý mông"
+        },
+        {
+          "code": "UXL022",
+          "name": "Ủi xử lý đùi"
+        },
+        {
+          "code": "UXL023",
+          "name": "Ủi xử lý đá ống"
+        },
+        {
+          "code": "UXL024",
+          "name": "Ủi xử lý giàng (Ủi xử lý bằng tay)"
+        },
+        {
+          "code": "UXL025",
+          "name": "Ủi xử lý giàng (Luồn vào máy)"
+        },
+        {
+          "code": "NHT026",
+          "name": "Phân giàng phồng quần"
+        },
+        {
+          "code": "NHT027",
+          "name": "Phồng quần"
+        },
+        {
+          "code": "NHT028",
+          "name": "Vệ sinh túi quần x2"
+        },
+        {
+          "code": "NHT029",
+          "name": "Gọt túi sau x2"
+        },
+        {
+          "code": "NHT030",
+          "name": "Gọt túi sau + túi ĐH x2"
+        },
+        {
+          "code": "NHT031",
+          "name": "Hơ xù chỉ thêu túi sau x2"
+        },
+        {
+          "code": "NHT032",
+          "name": "Hơ xù chỉ BGĐ"
+        },
+        {
+          "code": "NHT033",
+          "name": "Cài nút lưngx1"
+        },
+        {
+          "code": "NHT034",
+          "name": "Phân size"
+        },
+        {
+          "code": "NHT035",
+          "name": "Phân màu"
+        },
+        {
+          "code": "NHT036",
+          "name": "Bắn thẻ bài lưng + cắt chỉ"
+        },
+        {
+          "code": "NHT037",
+          "name": "Bắn thẻ bài túi sau x2"
+        },
+        {
+          "code": "NHT038",
+          "name": "Treo thẻ bài lưng"
+        },
+        {
+          "code": "NHT039",
+          "name": "Xỏ dây vào thẻ bài + treo thẻ bài x2 (E3)"
+        },
+        {
+          "code": "NHT040",
+          "name": "Gấp xếp (gấp 3)"
+        },
+        {
+          "code": "NHT041",
+          "name": "Gấp xếp (có lót giấy chống ẩm)"
+        },
+        {
+          "code": "NHT042",
+          "name": "Gấp xếp (gấp 2) => Quần short"
+        },
+        {
+          "code": "NHT043",
+          "name": "Gấp xếp quần E3 bỏ giấy + kê xốp"
+        },
+        {
+          "code": "NHT044",
+          "name": "Gấp xếp quần E3 gom quần + thắt nơ"
+        },
+        {
+          "code": "NHT045",
+          "name": "Gấp xếp quần E3 + bỏ giấy"
+        },
+        {
+          "code": "NHT046",
+          "name": "Gấp xếp quần E3 cuộn tròn"
+        },
+        {
+          "code": "NHT047",
+          "name": "Đo cắt dây cột quần E3 (dây sợi)"
+        },
+        {
+          "code": "NHT048",
+          "name": "Xăn lai 2 lần (Hàng E3)"
+        },
+        {
+          "code": "NHT049",
+          "name": "Đo cắt dây cột quần E3 (dây viền + canh xéo)"
+        },
+        {
+          "code": "NHT050",
+          "name": "Gấp xếp quần bỏ giấy + luồn dây + thắt nơ (E3)"
+        },
+        {
+          "code": "NHT051",
+          "name": "Gấp xếp áo"
+        },
+        {
+          "code": "NHT054",
+          "name": "Bỏ bao nylon + dán"
+        },
+        {
+          "code": "NHT055",
+          "name": "May chip thẻ bài x1"
+        },
+        {
+          "code": "NHT056",
+          "name": "Dán sticker thẻ bài x1"
+        },
+        {
+          "code": "NHT057",
+          "name": "Dán sticker bao x1"
+        },
+        {
+          "code": "NHT058",
+          "name": "Dán chip thẻ bài x1"
+        },
+        {
+          "code": "NHT059",
+          "name": "Đo cắt dây cột bó"
+        },
+        {
+          "code": "NHT060",
+          "name": "Vào thùng + dán thùng + dán băng keo"
+        },
+        {
+          "code": "NHT061",
+          "name": "Dán băng keo chống trầy Barcode 2 đầu x2 mặt"
+        },
+        {
+          "code": "NHT062",
+          "name": "Cắt dây cột phân lót"
+        },
+        {
+          "code": "NHT063",
+          "name": "Cột bó + phối size"
+        },
+        {
+          "code": "NHT064",
+          "name": "Viết size, màu ,MH, PO, số lượng"
+        },
+        {
+          "code": "NHT065",
+          "name": "Dán nhãn bacot + phân thùng"
+        },
+        {
+          "code": "NHT066",
+          "name": "Xiết đai thùng (2 dây) + vận chuyển"
+        },
+        {
+          "code": "NHT067",
+          "name": "Vận chuyển (nội đia)"
+        }
+      ]
+    }
+  ],
+  "wash": [
+    {
+      "code": "WASH01",
+      "name": "NHÓM CHUẨN BỊ",
+      "operations": [
+        {
+          "code": "DCB10001",
+          "name": "Chuẩn bị: xuất hàng từ kho"
+        },
+        {
+          "code": "DCB10002",
+          "name": "Chuẩn bị: xuất hàng từ sân"
+        },
+        {
+          "code": "DCB10003",
+          "name": "Chuẩn bị 1 : Lấy dấu bắn tacking 4 điểm (có rập)"
+        },
+        {
+          "code": "DCB10004",
+          "name": "Chuẩn bị 1 : Phân size + phân ánh màu (tháo bó hàng)"
+        },
+        {
+          "code": "DCB10005",
+          "name": "Chuẩn bị 1 : Lấy dấu chà nhám thân trước x 2"
+        },
+        {
+          "code": "DCB10006",
+          "name": "Chuẩn bị 1 : Lấy dấu chà nhám thân trước x 2 + râu mèo sau x 2"
+        },
+        {
+          "code": "DCB10007",
+          "name": "Chuẩn bị 1 : cột dây phân po, phân màu, đơn vị may"
+        },
+        {
+          "code": "DCB10008",
+          "name": "Tháo + gỡ chỉ túi 47cm"
+        },
+        {
+          "code": "DCB20001",
+          "name": "Chuẩn bị: xuất hàng từ sân"
+        },
+        {
+          "code": "DCB20002",
+          "name": "Chuẩn bị 2 : Phân size lấy dấu mài bể/mài bút theo size"
+        },
+        {
+          "code": "DCB20003",
+          "name": "Chuẩn bị 2 : Lấy dấu mài bể 4 điểm (2 rập)"
+        },
+        {
+          "code": "DCB20004",
+          "name": "Chuẩn bị 2 : Lấy dấu mài bể 4 điểm (4 rập)"
+        },
+        {
+          "code": "DCB20005",
+          "name": "Chuẩn bị 2 : Lấy dấu mài bể 2 điểm (2 rập)"
+        },
+        {
+          "code": "DCB20006",
+          "name": "Chuẩn bị 2 : Lấy dấu mài bút lai 12 dấu x2 (2 rập)"
+        },
+        {
+          "code": "DCB20007",
+          "name": "Chuẩn bị 2 : Lấy dấu mài bể 3 điểm (2 rập)"
+        },
+        {
+          "code": "DCB20008",
+          "name": "Chuẩn bị 2 : Lấy dấu mài bể 2 điểm (1 rập)"
+        },
+        {
+          "code": "DCB20009",
+          "name": "Chuẩn bị 2 : Lấy dấu thân sau 4 dấu"
+        },
+        {
+          "code": "DCB20010",
+          "name": "Chuẩn bị 2: Lộn hàng phân size + lấy dấu mài bể 2 điểm (2 rập)"
+        },
+        {
+          "code": "DCB20011",
+          "name": "Chuẩn bị 2: Lộn hàng phân size + lấy dấu mài bể 4 điểm (2 rập)"
+        },
+        {
+          "code": "DCB20012",
+          "name": "Tháo + gỡ chỉ túi 47cm"
+        }
+      ]
+    },
+    {
+      "code": "WASH02",
+      "name": "NHÓM RÂU MÈO",
+      "operations": [
+        {
+          "code": "DRM10001",
+          "name": "Râu mèo trước 26 lượt (dài 19cm + rộng 26cm) x2"
+        },
+        {
+          "code": "DRM10002",
+          "name": "Râu mèo trước 20 lượt (dài 15cm + rộng 22cm) x2"
+        },
+        {
+          "code": "DRM10003",
+          "name": "Râu mèo trước 22 lượt (dài 16cm + rộng 24cm) x2"
+        },
+        {
+          "code": "DRM10004",
+          "name": "Râu mèo trước 24 lượt (dài 18cm + rộng 26cm) x2"
+        },
+        {
+          "code": "DRM10005",
+          "name": "Râu mèo trước 28 lượt (dài 21cm + rộng 30cm) x2"
+        },
+        {
+          "code": "DRM10006",
+          "name": "Râu mèo trước 30 lượt (dài 22cm + rộng 32cm)"
+        },
+        {
+          "code": "DRM10007",
+          "name": "Râu mèo trước 18 lượt (dài 11cm + rộng 23cm)"
+        },
+        {
+          "code": "DRM10008",
+          "name": "Râu mèo trước 16 lượt (dài 10cm + rộng 18cm)"
+        },
+        {
+          "code": "DRM10009",
+          "name": "Râu mèo trước 22 lượt quần không có túi trước(dài 15cm + rộng 23cm) x2"
+        },
+        {
+          "code": "DRM10010",
+          "name": "Râu mèo trước túi xéo 20 lượt (dài 14cm + rộng 19cm)"
+        },
+        {
+          "code": "DRM10011",
+          "name": "Râu mèo trước 32 lượt (dài 25cm + rộng 30cm)"
+        },
+        {
+          "code": "DRM10012",
+          "name": "Râu mèo trước rộng 24cm chà dọc"
+        },
+        {
+          "code": "DRM10013",
+          "name": "Râu mèo trước 26 lượt (dài 18cm + rộng 30cm) lót túi dính"
+        },
+        {
+          "code": "DRM10014",
+          "name": "Râu mèo trước 22 lượt (dài 16cm + rộng 25cm) lót túi dính"
+        },
+        {
+          "code": "DRM10015",
+          "name": "Râu mèo trước 45 lượt chà đậm (dài 23cm + rộng 30cm) x2"
+        },
+        {
+          "code": "DRM10016",
+          "name": "Râu mèo trước 42 lượt chà đậm (dài 18cm + rộng 33cm) x2"
+        },
+        {
+          "code": "DRM10017",
+          "name": "Râu mèo trước 36 lượt chà đậm (dài 16cm + rộng 30cm) x2"
+        },
+        {
+          "code": "DRM10018",
+          "name": "Râu mèo trước 33 lượt chà đậm (dài 16cm + rộng 25cm) x2"
+        },
+        {
+          "code": "DRM10019",
+          "name": "Râu mèo trước 39 lượt chà đậm (dài 19cm + rộng 26cm)"
+        },
+        {
+          "code": "DRM10020",
+          "name": "Râu mèo trước + 2 râu sườn (dài 16cm + rộng 33cm) x2"
+        },
+        {
+          "code": "DRM10021",
+          "name": "Râu mèo trước + 2 râu sườn (dài 15cm + rộng 24cm) x2"
+        },
+        {
+          "code": "DRM10022",
+          "name": "Râu mèo trước + 2 râu sườn (dài 16cm + rộng 30cm) x2"
+        },
+        {
+          "code": "DRM10023",
+          "name": "Râu mèo trước + 2 râu sườn (dài 9cm + rộng 21cm) x2"
+        },
+        {
+          "code": "DRM10024",
+          "name": "Râu mèo trước 26 lượt + 2 râu sườn (dài 19cm + rộng 25cm) x2"
+        },
+        {
+          "code": "DRM10025",
+          "name": "Râu mèo trước + 3 râu sườn (dài 19cm + rộng 26cm) x2"
+        },
+        {
+          "code": "DRM10026",
+          "name": "Râu mèo trước + 3 râu sườn (dài 13cm + rộng 28cm)/(dài 16cm + rộng 25cm) x2"
+        },
+        {
+          "code": "DRM10027",
+          "name": "Râu mèo trước + 3 râu sườn (dài 23cm + rộng 33cm) x2"
+        },
+        {
+          "code": "DRM10028",
+          "name": "Râu mèo trước + 3 râu sườn(dài 14cm + rộng 27cm) chà đậm"
+        },
+        {
+          "code": "DRM10029",
+          "name": "Râu mèo trước + 3 râu sườn + 2 râu gối chà đậm (dài 19cm + rộng 25cm) x2"
+        },
+        {
+          "code": "DRM10030",
+          "name": "Râu mèo trước 39 lượt + 3 râu sườn chà đậm (dài 21cm + rộng 26cm)"
+        },
+        {
+          "code": "DRM10031",
+          "name": "Râu mèo trước + 3 râu sườn(dài 24cm + rộng 30cm) chà đậm"
+        },
+        {
+          "code": "DRM10032",
+          "name": "Râu mèo trước + 4 râu sườn (dài 22cm + rộng 30cm) x2"
+        },
+        {
+          "code": "DRM10033",
+          "name": "Râu mèo trước + 4 râu sườn (dài 19cm + rộng 26cm) x2"
+        },
+        {
+          "code": "DRM10034",
+          "name": "Râu mèo trước + 4 râu sườn (dài 16cm + rộng 28cm) x2"
+        },
+        {
+          "code": "DRM10035",
+          "name": "Râu mèo trước + 4 râu sườn (dài 19cm + rộng 30cm) x2"
+        },
+        {
+          "code": "DRM10036",
+          "name": "Râu mèo trước + 4 râu sườn(dài 16cm + rộng 24cm)"
+        },
+        {
+          "code": "DRM10037",
+          "name": "Râu mèo trước + 4 râu sườn(dài 16cm + rộng 27cm) đậm"
+        },
+        {
+          "code": "DRM10038",
+          "name": "Râu mèo trước + 4 râu sườn + 3 râu gối (dài 22cm + rộng 25cm)"
+        },
+        {
+          "code": "DRM10039",
+          "name": "Râu mèo trước + 4 râu sườn + 2 râu gối (dài 19cm + rộng 28cm)"
+        },
+        {
+          "code": "DRM10040",
+          "name": "Râu mèo trước + 4 râu sườn trong + 9 râu sườn ngoài + 2 râu gối (dài 16cm + rộng 28cm)"
+        },
+        {
+          "code": "DRM10041",
+          "name": "Râu mèo trước + 4 râu sườn (dài 18cm + rộng 25cm) x2 cha doc"
+        },
+        {
+          "code": "DRM10042",
+          "name": "Râu mèo trước + 2 râu sườn (dài 18cm + rộng 26cm) x2 cha doc"
+        },
+        {
+          "code": "DRM10043",
+          "name": "Râu mèo trước + 5 râu sườn (dài 21cm + rộng 34cm) x2"
+        },
+        {
+          "code": "DRM10044",
+          "name": "Râu mèo trước + 5 râu sườn (dài 16cm + rộng 30cm) chà đậm x2"
+        },
+        {
+          "code": "DRM10045",
+          "name": "Râu mèo trước + 5 râu sườn (dài 18cm + rộng 31cm) x2"
+        },
+        {
+          "code": "DRM10046",
+          "name": "Râu mèo trước + 5 râu sườn + 2 râu gối (dài 20cm + rộng 25cm)"
+        },
+        {
+          "code": "DRM10047",
+          "name": "Râu mèo trước 26 lượt + 6 râu sườn (dài 20cm + rộng 23cm)"
+        },
+        {
+          "code": "DRM10048",
+          "name": "Râu mèo trước 28 lượt + 6 râu sườn (dài 19cm + rộng 30cm)"
+        },
+        {
+          "code": "DRM10049",
+          "name": "Râu mèo trước + 7 râu sườn + 6 râu gối (dài 26cm + rộng 26cm)"
+        },
+        {
+          "code": "DRM10050",
+          "name": "Râu mèo trước + 8 râu sườn (dài 28cm + rộng 28cm) x2"
+        },
+        {
+          "code": "DRM10051",
+          "name": "Râu mèo trước + 10 râu sườn (dài 19cm + rộng 26cm) x2"
+        },
+        {
+          "code": "DRM20001",
+          "name": "Râu mèo sau 24 lượt (dài 18cm + rộng 24cm) x2"
+        },
+        {
+          "code": "DRM20002",
+          "name": "Râu mèo sau 20 lượt (dài 18cm + rộng 17cm) x2"
+        },
+        {
+          "code": "DRM20003",
+          "name": "Râu mèo sau 26 lượt (dài 19cm + rộng 25cm) x2"
+        },
+        {
+          "code": "DRM20004",
+          "name": "Râu mèo sau 28 lượt (dài 19cm + rộng 29cm) x2"
+        },
+        {
+          "code": "DRM20005",
+          "name": "Râu mèo sau 32 lượt (dài 28cm + rộng 25cm) x2"
+        },
+        {
+          "code": "DRM30001",
+          "name": "Râu mèo túi trước lượt (dài 10cm + rộng 15cm)"
+        },
+        {
+          "code": "DRM30002",
+          "name": "Râu mèo túi trước lượt (dài 7cm + rộng 16cm)"
+        },
+        {
+          "code": "DRM30003",
+          "name": "Râu mèo đáp túi đậm 3 râu x1"
+        },
+        {
+          "code": "DRM40001",
+          "name": "Râu mèo hông 8 lượt (dài 8cm + rộng 7cm) X1"
+        },
+        {
+          "code": "DRM40002",
+          "name": "Râu mèo hông 12 lượt X 2"
+        },
+        {
+          "code": "DRM50001",
+          "name": "Râu mèo lai"
+        }
+      ]
+    },
+    {
+      "code": "WASH03",
+      "name": "NHÓM CHÀ NHÁM",
+      "operations": [
+        {
+          "code": "C3D00001",
+          "name": "Chà nhám 3D 1cặp thân sau"
+        },
+        {
+          "code": "DCN10001",
+          "name": "Chà nhám gối trước rộng 18cm"
+        },
+        {
+          "code": "DCN10002",
+          "name": "Chà nhám gối trước rộng 28cm"
+        },
+        {
+          "code": "DCN10003",
+          "name": "Chà nhám gối trước rộng 25cm"
+        },
+        {
+          "code": "DCN10004",
+          "name": "Chà nhám gối trước rộng 24cm"
+        },
+        {
+          "code": "DCN10005",
+          "name": "Chà nhám gối rộng 22cm canh 2 chít pen gối"
+        },
+        {
+          "code": "DCN10006",
+          "name": "Chà nhám gối trước rộng 22cm"
+        },
+        {
+          "code": "DCN10007",
+          "name": "Chà nhám gối trước rộng 20cm"
+        },
+        {
+          "code": "DCN10008",
+          "name": "Chà nhám gối trước rộng 25cm quần lửng"
+        },
+        {
+          "code": "DCN10009",
+          "name": "Chà nhám gối trước rộng 21cm quần lửng"
+        },
+        {
+          "code": "DCN10010",
+          "name": "Chà nhám gối trước rộng 20cm chà tay"
+        },
+        {
+          "code": "DCN10011",
+          "name": "Chà nhám gối sau rộng 13cm chà bằng tay"
+        },
+        {
+          "code": "DCN10012",
+          "name": "Chà nhám gối trước rộng 21cm + mông 23cm + túi sau thêu + trên túi sau 14 + lưng trước sau + túi đồng hồ +đáp túi +decup chà tay"
+        },
+        {
+          "code": "DCN10013",
+          "name": "Chà nhám gối trước rộng 22cm + mông 24cm + túi sau thêu + trên túi sau 13 + lưng trước sau + túi đồng hồ +đáp túi +decup quần đùi chà tay"
+        },
+        {
+          "code": "DCN10014",
+          "name": "Chà nhám gối trước rộng 28cm phần trên có chit pen chà tay"
+        },
+        {
+          "code": "DCN10015",
+          "name": "Chà nhám gối trước rộng 20cm + mông 20cm + túi sau + trên túi sau 13 + lưng trước sau + túi đồng hồ +đáp túi +decup váy chà tay"
+        },
+        {
+          "code": "DCN10016",
+          "name": "Chà nhám gối trước rộng 24cm + mông 21cm + túi sau + trên túi sau 12 + lưng trước sau + túi đồng hồ +đáp túi +decup quần đùi chà tay"
+        },
+        {
+          "code": "DCN10017",
+          "name": "Chà nhám gối trước rộng 24cm chà tay quần dài"
+        },
+        {
+          "code": "DCN20001",
+          "name": "Chà nhám mông 18cm + túi sau 14cm+ trên túi sau+lưng trước sau + túi đồng hồ +đáp túi +decup"
+        },
+        {
+          "code": "DCN20002",
+          "name": "Chà nhám mông 20cm + túi sau thêu 12cm + lưng trước sau+ túi đồng hồ +đáp túi"
+        },
+        {
+          "code": "DCN20003",
+          "name": "Chà nhám lem râu mèo + gối 3 khúc + mông 33cm + túi sau + trên túi sau+lưng trước sau + túi đồng hồ +đáp túi +decup"
+        },
+        {
+          "code": "DCN20004",
+          "name": "Chà nhám mông 26cm + túi sau + trên túi sau+lưng trước sau + túi đồng hồ +đáp túi +decup"
+        },
+        {
+          "code": "DCN20005",
+          "name": "Chà nhám mông 21cm + túi sau 14cm+ trên túi sau+lưng trước sau + decup"
+        },
+        {
+          "code": "DCN20006",
+          "name": "Chà nhám mông xéo 30cm + túi sau + trên túi sau+lưng trước sau + túi đồng hồ +đáp túi +decup"
+        },
+        {
+          "code": "DCN20007",
+          "name": "Chà nhám mông 30cm + túi sau chà ngược + trên túi sau+ chà đậm lưng trước sau + túi đồng hồ +đáp túi +decup"
+        },
+        {
+          "code": "DCN20008",
+          "name": "Chà nhám mông 18cm + túi sau 14cm + trên túi sau+lưng trước sau+đáp túi +decup chà nhẹ"
+        },
+        {
+          "code": "DCN20009",
+          "name": "Chà nhám mông 19cm + lem râu mèo và gối thân trước+ túi sau + lưng trước sau + túi đồng hồ +đáp túi"
+        },
+        {
+          "code": "DCN20010",
+          "name": "Chà nhám mông 16cm +lem râu mèo + túi sau 13cm + trên túi sau+lưng trước sau + túi đồng hồ +đáp túi +decup quần ngâm keo"
+        },
+        {
+          "code": "DCN20011",
+          "name": "Chà nhám mông xéo 24cm + túi sau + trên túi sau+lưng trước sau + túi đồng hồ +đáp túi +decup"
+        },
+        {
+          "code": "DCN20012",
+          "name": "Chà nhám mông 25cm + đốm gối sau 17cm nhẹ + lem gối thân trước+ túi sau + lưng trước sau + túi đồng hồ +đáp túi"
+        },
+        {
+          "code": "DCN20013",
+          "name": "Chà nhám lem râu mèo + gối 18cm + mông 15cm + túi sau + trên túi sau+lưng trước sau + túi đồng hồ +đáp túi +decup"
+        },
+        {
+          "code": "DCN20014",
+          "name": "Chà nhám mông 25cm + đốm gối sau 17cm + túi sau + lưng trước + túi đồng hồ +đáp túi"
+        },
+        {
+          "code": "DCN20015",
+          "name": "Chà nhám mông 28cm + túi sau 14cm + trên túi sau+lưng trước sau + túi đồng hồ +đáp túi +decup"
+        },
+        {
+          "code": "DCN20016",
+          "name": "Chà nhám mông 25cm + lem râu mèo + túi sau + lưng trước sau + túi đồng hồ +đáp túi"
+        },
+        {
+          "code": "DCN20017",
+          "name": "Chà nhám mông 30cm + túi sau thêu 12cm + trên túi sau+lưng trước sau + túi đồng hồ +đáp túi +decup quần lửng"
+        },
+        {
+          "code": "DCN20018",
+          "name": "Chà nhám mông 25cm + túi sau + trên túi sau+lưng trước sau + túi đồng hồ +đáp túi +decup quần đùi"
+        }
+      ]
+    },
+    {
+      "code": "WASH04",
+      "name": "NHÓM XÉN",
+      "operations": [
+        {
+          "code": "DTK10001",
+          "name": "Tacking 2 đạn (súng bắn)"
+        },
+        {
+          "code": "DTK10002",
+          "name": "Tacking 4 đạn ( máy dập )"
+        },
+        {
+          "code": "DTK10003",
+          "name": "Tacking 2 đạn có gắn lót vải + 1 đạn baget"
+        },
+        {
+          "code": "DTK10004",
+          "name": "Tacking 1 đạn chữ v (súng bắn)"
+        },
+        {
+          "code": "DTK20001",
+          "name": "Tacking lưng quần 2 đạn (súng bắn)"
+        },
+        {
+          "code": "DTK20002",
+          "name": "Tacking đầm 4 đạn (súng bắn)"
+        },
+        {
+          "code": "DTK20003",
+          "name": "Tacking 1 cao su 2 đạn"
+        },
+        {
+          "code": "DTK20004",
+          "name": "Tacking nách 2 nách 4 đạn"
+        },
+        {
+          "code": "DTK20005",
+          "name": "Tacking miệng túi có lót vải 8 đạn (súng bắn)"
+        },
+        {
+          "code": "DTK20006",
+          "name": "Tacking váy 8 đạn (súng bắn)"
+        },
+        {
+          "code": "DTK20007",
+          "name": "Tacking lai quần 4 đạn (súng bắn)"
+        },
+        {
+          "code": "DTK20008",
+          "name": "Tacking nẹp áo 3 vị trí 6 đạn (súng bắn)"
+        },
+        {
+          "code": "DTK20009",
+          "name": "Tacking lai áo 1 đạn (súng bắn)"
+        },
+        {
+          "code": "DTK20010",
+          "name": "Tacking lai áo 4 đạn + nẹp áo 3 đạn (súng bắn)"
+        },
+        {
+          "code": "DTK20011",
+          "name": "Tacking lai váy 2 đạn 1 vị trí (súng bắn)"
+        },
+        {
+          "code": "DTK20012",
+          "name": "Tacking gắn vải lót che đầu khóa kéo 14 đạn 2 đầu (súng bắn)"
+        },
+        {
+          "code": "DTK30001",
+          "name": "Tacking nano váy 4 đạn ngắn (súng bắn)"
+        },
+        {
+          "code": "DTK30002",
+          "name": "Tacking nano lai áo 2 đạn + nẹp áo 3 đạn (súng bắn)"
+        },
+        {
+          "code": "DTK30003",
+          "name": "Tacking nano váy 2 đạn ngắn (súng bắn)"
+        },
+        {
+          "code": "DCD00001",
+          "name": "Cột dây thời trang ống quần xoắn tay"
+        },
+        {
+          "code": "DCD00002",
+          "name": "Cột dây thời trang bắt ống sườn trong"
+        },
+        {
+          "code": "DCD00003",
+          "name": "Cột dây thời trang body"
+        },
+        {
+          "code": "DCD00005",
+          "name": "Cột dây thời trang ống quần xoắn tay cột lên passant"
+        },
+        {
+          "code": "DCR00001",
+          "name": "Cắt rách mài bể lai quần x2"
+        },
+        {
+          "code": "DXE00001",
+          "name": "Xén túi trước 13cm x 2 + túi sau 11cm x 2"
+        },
+        {
+          "code": "DXE00002",
+          "name": "Xén túi trước 13cm x 2 + túi sau 13cm x 2"
+        },
+        {
+          "code": "DXE00003",
+          "name": "Xén túi trước 11.5cm x2 + đồng hồ 2cmx 1"
+        },
+        {
+          "code": "DXE00004",
+          "name": "Xén túi trước 15cm x2 + đồng hồ 3cm x 1"
+        },
+        {
+          "code": "DXE00005",
+          "name": "Xén túi trước 11.5cm x 2 + đồng hồ 2cm x1 + túi sau 10cm x 2"
+        },
+        {
+          "code": "DXE00006",
+          "name": "Xén túi trước 14cm x 2 + đồng hồ 2cm x1 + túi sau 12cm x 2"
+        },
+        {
+          "code": "DXE00007",
+          "name": "Xén túi trước 14cm x 2 + đồng hồ 2cm x1 + túi sau 13cm x 2"
+        },
+        {
+          "code": "DXE00008",
+          "name": "Xén túi trước 12cm x2 + đồng hồ 3cm + túi sau 13cm + lưng 5cm x 2"
+        },
+        {
+          "code": "DXE00009",
+          "name": "Xén túi trước 11cm nhấn 3 điểm x 2 + đồng hồ 2cm x1 + túi sau 12cm nhấn 3 điểm x 2"
+        },
+        {
+          "code": "DXE00010",
+          "name": "Xén túi trước 14cm nhấn 5 điểm x 2 + đồng hồ 3cm nhấn 2 điểm x1 + túi sau 15cm nhấn 4 điểm x 2"
+        },
+        {
+          "code": "DXE00011",
+          "name": "Xén túi trước 11cm + đồng hồ 2cm x1 + túi sau 12cm nhấn 3 điểm x 2"
+        },
+        {
+          "code": "DXE00012",
+          "name": "Xén nhấn điểm túi trước 6 điểm + đồng hồ 1 điểm + túi sau 2 điểm"
+        },
+        {
+          "code": "DXE00013",
+          "name": "Xén nhấn điểm túi trước 5 điểm + đồng hồ 1 điểm + túi sau 6 điểm"
+        },
+        {
+          "code": "DXE00014",
+          "name": "Xén túi trước 2 x 2 + túi sau 2 điểm x 2 +lai nguyên vòng 102cm + lộn váy"
+        },
+        {
+          "code": "DXE00015",
+          "name": "Xén túi sau 10cm x 2"
+        },
+        {
+          "code": "DXE00016",
+          "name": "Xén lai 36cm x 2"
+        },
+        {
+          "code": "DXE00017",
+          "name": "Xén lai 65cm x 2"
+        },
+        {
+          "code": "DXE00018",
+          "name": "Xén lai 62cm x 2"
+        },
+        {
+          "code": "DXE00019",
+          "name": "Xén lai 50cm x 2"
+        },
+        {
+          "code": "DXE00020",
+          "name": "Xén lai 72cm x 2"
+        },
+        {
+          "code": "DXE00021",
+          "name": "Xén lai 27cm x 2"
+        },
+        {
+          "code": "DXE00022",
+          "name": "Xén lai 15 điểm x 2"
+        },
+        {
+          "code": "DXE00023",
+          "name": "Xén lai 47cm nhấn 13 điểm x 2"
+        },
+        {
+          "code": "DDM00001",
+          "name": "Đánh máy 3D 1 cặp thân trước"
+        },
+        {
+          "code": "DDM00002",
+          "name": "Đánh máy 3D lưng trước sau + thân trước + gối trước + gối sau (3 Cặp)"
+        }
+      ]
+    },
+    {
+      "code": "WASH05",
+      "name": "NHÓM MÀI",
+      "operations": [
+        {
+          "code": "DME00001",
+          "name": "Mài bể 4 lỗ dài 9cm + rộng 5,6cm"
+        },
+        {
+          "code": "DME00002",
+          "name": "Mài bể 2 lỗ dài 6,4cm + rộng 37cm"
+        },
+        {
+          "code": "DME00003",
+          "name": "Mài bể 4 lỗ dài 31cm + rộng 71cm"
+        },
+        {
+          "code": "DME00004",
+          "name": "Mài bể 4 lỗ dài 14cm + rộng 42cm"
+        },
+        {
+          "code": "DME00005",
+          "name": "Mài bể 2 lỗ dài 8.3cm + rộng 3.3cm"
+        },
+        {
+          "code": "DME00006",
+          "name": "Mài bể 3 lỗ dài 9.7cm + rộng 2.4cm"
+        },
+        {
+          "code": "DME00007",
+          "name": "Mài bể 2 lỗ dài 6.2cm + rộng 1.8cm"
+        },
+        {
+          "code": "DXX00001",
+          "name": "Xé xịt 4 lỗ dài 9cm + rộng 5,6cm"
+        },
+        {
+          "code": "DXX00002",
+          "name": "Xé xịt to 2 lỗ dài 6,4cm + rộng 37cm"
+        },
+        {
+          "code": "DXX00003",
+          "name": "Xé xịt 4 lỗ dài 31cm + rộng 71cm"
+        },
+        {
+          "code": "DXX00004",
+          "name": "Xé xịt 4 lỗ dài 14cm + rộng 42cm"
+        },
+        {
+          "code": "DXX00005",
+          "name": "Xé xịt 2 lỗ dài 8.3cm + rộng 3.3cm"
+        },
+        {
+          "code": "DXX00006",
+          "name": "Xé xịt 1 lỗ dài 2cm + rộng 2cm"
+        },
+        {
+          "code": "DXX00007",
+          "name": "Xé xịt 1 lỗ dài 5cm + rộng 1.5cm"
+        },
+        {
+          "code": "DMU00001",
+          "name": "Mài bút 3 điểm dài 5.7cm + rộng 6cm"
+        },
+        {
+          "code": "DMU00002",
+          "name": "Mài bút 12 điểm dài 16.6cm + rộng 12cm x2"
+        },
+        {
+          "code": "DMU00003",
+          "name": "Mài bút 2 điểm dài 1.3cm + rộng 2.2cm"
+        },
+        {
+          "code": "DMX00001",
+          "name": "Mài xù 2 điểm dài 9.5cm + rộng 1.4cm"
+        }
+      ]
+    },
+    {
+      "code": "WASH06",
+      "name": "NHÓM 3D",
+      "operations": [
+        {
+          "code": "DUI00001",
+          "name": "Uỉ thân trước quần dài"
+        },
+        {
+          "code": "DXK00001",
+          "name": "Xịt keo ( 1 cặp)"
+        },
+        {
+          "code": "DXK00002",
+          "name": "Xịt keo ( 2 cặp)"
+        },
+        {
+          "code": "DXK00003",
+          "name": "Xịt keo thân trước + gối trước sau ( 3 cặp)"
+        },
+        {
+          "code": "D3S00001",
+          "name": "Sấy keo ( 3D ủi )"
+        },
+        {
+          "code": "D3S00002",
+          "name": "Ngâm keo + sấy khô"
+        },
+        {
+          "code": "D3C10001",
+          "name": "Chuẩn bị 3D"
+        },
+        {
+          "code": "D3C10002",
+          "name": "Chuẩn bị 3D + Lộn trái"
+        },
+        {
+          "code": "D3C20001",
+          "name": "Chuẩn bị 3D lần 2"
+        },
+        {
+          "code": "D3D10001",
+          "name": "Ép 3D"
+        },
+        {
+          "code": "D3D10002",
+          "name": "Ép 3D + lộn phải"
+        },
+        {
+          "code": "D3D10003",
+          "name": "Ép 3D thân trước + gối trước đến lai + gối sau đến lai"
+        },
+        {
+          "code": "D3D10004",
+          "name": "Ép 3D thân trước + gối sau"
+        },
+        {
+          "code": "D3U10001",
+          "name": "3D Ủi"
+        },
+        {
+          "code": "D3U10002",
+          "name": "3D Ủi 4 râu cạnh ngắn + 1 cạnh dài+ 2 râu chữ Y râu tròn"
+        },
+        {
+          "code": "D3G00001",
+          "name": "Gấp xếp vỉ 3D"
+        },
+        {
+          "code": "D3H10001",
+          "name": "Hấp 3D 1 máy 96pcs"
+        },
+        {
+          "code": "D3H10002",
+          "name": "Hấp 3D 1 máy 48pcs"
+        },
+        {
+          "code": "D3H10003",
+          "name": "Móc + Hấp"
+        },
+        {
+          "code": "D3D20001",
+          "name": "Ép 3D thân trước + gối sau lần 2"
+        },
+        {
+          "code": "DXK20001",
+          "name": "Xịt keo ( 2 cặp) lần 2"
+        },
+        {
+          "code": "D3H20001",
+          "name": "Hấp 3D 1 máy 48pcs lần 2"
+        }
+      ]
+    },
+    {
+      "code": "WASH07",
+      "name": "NHÓM PP",
+      "operations": [
+        {
+          "code": "DPP10001",
+          "name": "Xịt màu toàn thân quần dài"
+        },
+        {
+          "code": "DPP10002",
+          "name": "Xịt màu nền bán phần"
+        },
+        {
+          "code": "DPP10003",
+          "name": "Xịt màu toàn thân váy rộng 110cm"
+        },
+        {
+          "code": "DPP10004",
+          "name": "Xịt màu toàn thân áo tay dài thân trước 34cmx2 + thân sau 66cm + vòng tay 43cmx2"
+        },
+        {
+          "code": "DPP10005",
+          "name": "Xịt màu toàn thân váy rộng 53cm"
+        },
+        {
+          "code": "DPP10006",
+          "name": "Xịt màu toàn thân váy rộng 53cm 2 thợ phụ"
+        },
+        {
+          "code": "DPP10007",
+          "name": "Xịt màu nền bán phần quần đùi"
+        },
+        {
+          "code": "DPP10008",
+          "name": "Xịt PP nhấn mông gối + toàn thân chính rộng 100cm,quần đùi"
+        },
+        {
+          "code": "DPP10009",
+          "name": "Xịt PP toàn thân thân sau 56cm, thân trước 52cm"
+        },
+        {
+          "code": "DPP20001",
+          "name": "Phụ PP màu treo + tháo quần dài khỏi bóng phun PP"
+        },
+        {
+          "code": "DPP20002",
+          "name": "Phụ PP màu lau chân bóng + treo + tháo quần dài khỏi bóng phun PP"
+        },
+        {
+          "code": "DPP20003",
+          "name": "Phụ PP màu trải váy"
+        },
+        {
+          "code": "DPP20004",
+          "name": "Phụ Xịt màu toàn thân áo tay dài thân trước 34cmx2 + thân sau 66cm + vòng tay 43cmx2"
+        },
+        {
+          "code": "DPP20005",
+          "name": "Phụ PP màu lau chân bóng + treo + tháo váy ngắn khỏi bóng phun PP"
+        },
+        {
+          "code": "DPP20006",
+          "name": "Phụ PP nắm giữ chân váy 53cm 2 thợ"
+        },
+        {
+          "code": "DPP20007",
+          "name": "Phụ PP màu lau chân bóng + treo + tháo quần khỏi bóng phun PP quần đùi"
+        },
+        {
+          "code": "DPP20008",
+          "name": "Phụ PP treo + lau bóng dính PP + tháo quần khỏi bóng phun PP,quần đùi"
+        },
+        {
+          "code": "DPP20009",
+          "name": "Phụ PP màu lau chân bóng + treo + tháo quần dài khỏi bóng phun PP"
+        },
+        {
+          "code": "DPP30001",
+          "name": "Xịt PP mông 20cm, gối 22cm,lem râu mèo, lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30002",
+          "name": "Xịt PP mông 28cm, gối 25cm,lem thân trước, lưng trước - sau, decoup,túi sau có nắp xịt đậm, đáp túi trước, túi đồng hồ, baget"
+        },
+        {
+          "code": "DPP30003",
+          "name": "Xịt PP mông 20cm, gối 22cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước+sọc lai"
+        },
+        {
+          "code": "DPP30004",
+          "name": "Xịt PP mông 20cm, gối 22cm,lem râu mèo, lưng trước - sau, decoup, đáp túi trước, túi đồng hồ có nắp túi,baget, đốm lưng"
+        },
+        {
+          "code": "DPP30005",
+          "name": "Xịt PP mông 24cm, gối 27cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30006",
+          "name": "Xịt PP mông 24cm, gối 27cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước, đậm"
+        },
+        {
+          "code": "DPP30007",
+          "name": "Xịt PP mông 31cm, gối 26cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30008",
+          "name": "Xịt PP mông 31cm, gối 26cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước, đậm"
+        },
+        {
+          "code": "DPP30009",
+          "name": "Xịt PP mông 28cm, đốm gối sau 15cm, gối trước 25cm,lem thân trước, lưng trước - sau, decoup,túi sau có nắp, đáp túi trước, túi đồng hồ, baget"
+        },
+        {
+          "code": "DPP30010",
+          "name": "Xịt PP mông 25cm, đốm gối sau 24cm, gối trước 20cm, lưng trước - sau, decoup, đốm túi trước 11cm, đáp túi trước, túi đồng hồ"
+        },
+        {
+          "code": "DPP30011",
+          "name": "Xịt PP mông 28cm, gối 3 khúc,lem râu mèo, lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30012",
+          "name": "Xịt PP lai váy dài 230cm"
+        },
+        {
+          "code": "DPP30013",
+          "name": "Xịt PP mông 32cm, đốm gối sau 17cm, gối trước 29cm, lưng trước - sau, decoup,túi ĐH, đáp túi trước, đậm"
+        },
+        {
+          "code": "DPP30014",
+          "name": "Xịt PP mông 28cm, gối 24cm(gối đậm), lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30015",
+          "name": "Xịt PP mông 26cm, gối 19cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30016",
+          "name": "Xịt PP mông 31cm, gối 29cm,lem thân trước lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30017",
+          "name": "Xịt PP mông 28cm, gối 22cm(gối đậm), lưng trước - sau, decoup to,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30018",
+          "name": "Xịt PP mông 23cm, gối 22cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30019",
+          "name": "Xịt PP mông 21cm, đốm gối sau 13cm, gối trước 18cm, lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30020",
+          "name": "Xịt PP mông 25cm, đốm gối sau 17cm, gối trước 22cm,lem râu mèo, lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30021",
+          "name": "Xịt PP mông xéo 24cm, gối 18cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30022",
+          "name": "Xịt PP gối 20cm lem râu mèo đậm"
+        },
+        {
+          "code": "DPP30023",
+          "name": "Xịt PP đô trước sau, túi trước có nắp, phối thân trước,lá cổ,khủy vai"
+        },
+        {
+          "code": "DPP30024",
+          "name": "Xịt PP đô sau, phối thân trước,lá cổ,khủy vai"
+        },
+        {
+          "code": "DPP30025",
+          "name": "Xịt PP mông 28cm, gối 22cm(đậm),lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước,đốm baget,đốm lưng, cấn miệng túi sau"
+        },
+        {
+          "code": "DPP30026",
+          "name": "Xịt PP mông 28cm, gối 22cm(đậm),lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30027",
+          "name": "Xịt PP mông 18cm, gối 20cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước,baget xịt đậm xịt 2 lần"
+        },
+        {
+          "code": "DPP30028",
+          "name": "Xịt PP mông 25cm, đốm gối sau 17cm, gối trước 24cm,lem râu mèo, lưng trước - sau, decoup,túi ĐH, đáp túi trước"
+        },
+        {
+          "code": "DPP30029",
+          "name": "Xịt PP đô sau 50cm, đô thân trước 10cm,lá cổ 2 mặt ,khủy vai"
+        },
+        {
+          "code": "DPP30030",
+          "name": "Xịt PP quần yếm gối trước 20cm + túi trước quần 24cm + đô áo trước 13cm + túi trước 12cm + thân trước 19cm + lá cổ 8cm x2"
+        },
+        {
+          "code": "DPP30031",
+          "name": "Xịt PP đô trước sau, túi trước có nắp, phối thân trước,lá cổ,khủy vai có lau chỉ và hình in"
+        },
+        {
+          "code": "DPP30032",
+          "name": "Xịt PP mông 25cm, gối 21cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước quần đùi"
+        },
+        {
+          "code": "DPP30033",
+          "name": "Xịt PP mông 26cm, gối 25cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước quần đùi"
+        },
+        {
+          "code": "DPP30034",
+          "name": "Xịt PP mông 24cm, gối 20cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước, túi sau có nắp quần đùi"
+        },
+        {
+          "code": "DPP30035",
+          "name": "Xịt PP mông 20cm, gối 20cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước váy"
+        },
+        {
+          "code": "DPP30036",
+          "name": "Xịt PP đô sau 52cm, đô thân trước 18cm"
+        },
+        {
+          "code": "DPP30037",
+          "name": "Xịt PP mông 21cm, gối 22cm,lưng trước - sau, decoup,baget, đáp túi trước váy"
+        },
+        {
+          "code": "DPP30038",
+          "name": "Xịt PP mông 29cm, gối 23cm,lem râu mèo lưng trước - sau, decoup,túi ĐH, đáp túi trước, baget túi sau có nắp quần đùi"
+        },
+        {
+          "code": "DPP30039",
+          "name": "Xịt PP mông 21cm, gối 16cm,lem râu mèo lưng trước - sau, decoup,nắp + túi ĐH, đáp túi trước,baget"
+        },
+        {
+          "code": "DPP30040",
+          "name": "Xịt PP đô sau 40cm, đô thân trước 17cm,thân trước 27cm, thân sau 50cm, lá cổ 2 mặt ,khủy vai, nắp túi trước, manset, đốm tay"
+        },
+        {
+          "code": "DPP30041",
+          "name": "Xịt PP đô sau 40cm, đô thân trước 17cm,thân trước 27cm, thân sau 50cm"
+        },
+        {
+          "code": "DPP30042",
+          "name": "Xịt PP đô sau 54cm, đô thân trước 24cm,túi thân trước 20cm, khủy tay 12cm"
+        },
+        {
+          "code": "DPP40001",
+          "name": "Phụ PP treo + lau chỉ dính PP + tháo quần khỏi bóng phun PP"
+        },
+        {
+          "code": "DPP40002",
+          "name": "Phụ PP treo + lau chỉ và hình in dính PP + lau nắp túi sau + tháo quần khỏi bóng phun PP"
+        },
+        {
+          "code": "DPP40003",
+          "name": "Phụ PP treo + tháo quần khỏi bóng phun PP"
+        },
+        {
+          "code": "DPP40004",
+          "name": "Phụ PP treo + lau chỉ dính PP + tháo quần khỏi bóng phun PP + xếp hàng"
+        },
+        {
+          "code": "DPP40005",
+          "name": "Phụ PP treo + lau chỉ dính PP thân trước 3 khúc + tháo quần khỏi bóng phun PP"
+        },
+        {
+          "code": "DPP40006",
+          "name": "Phụ PP trải váy lên bàn + căn chỉnh lai váy"
+        },
+        {
+          "code": "DPP40007",
+          "name": "Phụ PP trải áo các vị trí xịt đô sau, phối thân trước,lá cổ,khủy vai"
+        },
+        {
+          "code": "DPP40008",
+          "name": "Phụ PP trải áo các vị trí xịt đô trước sau, túi trước có nắp, phối thân trước,lá cổ,khủy vai"
+        },
+        {
+          "code": "DPP40009",
+          "name": "Phụ PP treo + tháo quần khỏi bóng phun PP hàng xịt 2 lần"
+        },
+        {
+          "code": "DPP40010",
+          "name": "Phụ PP lau chân bóng + treo + tháo váy ngắn khỏi bóng phun PP"
+        },
+        {
+          "code": "DPP40011",
+          "name": "Phụ PP trải áo các vị trí xịt đô sau, đô thân trước,lá cổ 2 mặt ,khủy vai"
+        },
+        {
+          "code": "DPP40012",
+          "name": "Phụ PP treo + tháo quần yếm ra khỏi bóng phun PP+ chải áo yếm lên bàn bắn lá cổ+ thân trước"
+        },
+        {
+          "code": "DPP40013",
+          "name": "Phụ PP trải áo các vị trí xịt đô sau, đô thân trước,lá cổ 2 mặt ,khủy vai có lau chỉ và hình in"
+        },
+        {
+          "code": "DPP40014",
+          "name": "Phụ PP treo + tháo quần khỏi bóng phun PP quần shorts"
+        },
+        {
+          "code": "DPP40015",
+          "name": "Phụ PP treo + lau chân bóng + tháo quần khỏi bóng phun PP + cắt lót quần shorts"
+        },
+        {
+          "code": "DPP40016",
+          "name": "Phụ PP treo + lau chấm chỉ và hình in dính PP+ tháo quần khỏi bóng phun PP + cắt lót quần shorts"
+        },
+        {
+          "code": "DPP40017",
+          "name": "Phụ PP treo + lau chân bóng + tháo quần khỏi bóng phun PP quần shorts"
+        },
+        {
+          "code": "DPP40018",
+          "name": "Phụ PP treo + lau chỉ dính PP + tháo quần khỏi bóng phun PP quần shorts"
+        },
+        {
+          "code": "DPP40019",
+          "name": "Phụ PP treo quần có nắp sau + lau chân bóng + lau chỉ dính PP + tháo quần khỏi bóng phun PP quần shorts"
+        },
+        {
+          "code": "DPP40020",
+          "name": "Phụ PP trải áo các vị trí xịt đô sau, đô thân trước + cắt lót"
+        },
+        {
+          "code": "DPP40021",
+          "name": "Phụ PP trải áo các vị trí xịt đô sau,đô trước, thân trước,lá cổ,khủy vai, khủy tay,manset,thân sau"
+        },
+        {
+          "code": "DPP40022",
+          "name": "Phụ PP xếp quần"
+        },
+        {
+          "code": "DPP40023",
+          "name": "Phụ PP trải áo các vị trí xịt đô sau,đô trước, thân trước,thân sau"
+        },
+        {
+          "code": "DPP40024",
+          "name": "Phụ PP trải áo các vị trí đô sau 54cm, đô thân trước 24cm,túi thân trước 20cm, khủy tay 12cm"
+        },
+        {
+          "code": "DPP50001",
+          "name": "Xịt PP Râu mèo 7 râu ( xịt trên 3D)"
+        },
+        {
+          "code": "DPP50002",
+          "name": "Xịt PP Râu mèo 9 râu x2"
+        },
+        {
+          "code": "DPP50003",
+          "name": "Xịt PP đốm baget bên trong bên ngoài"
+        },
+        {
+          "code": "DPP50004",
+          "name": "Xịt PP đô sau 40cm, đô thân trước 17cm,thân trước 27cm, thân sau 50cm"
+        },
+        {
+          "code": "DPP50005",
+          "name": "Xịt PP lá cổ 1 mặt ,khủy vai 20cm, manset"
+        },
+        {
+          "code": "DPP50006",
+          "name": "Xịt PP chi tiết đáp túi trước sau và baget"
+        },
+        {
+          "code": "DPP60001",
+          "name": "Phụ lấy đặt hàng PP xịt 7 râu mèo ( xịt trên 3D)"
+        },
+        {
+          "code": "DPP60002",
+          "name": "Phụ lấy đặt hàng PP xịt râu mèo 9 râu x2"
+        },
+        {
+          "code": "DPP60003",
+          "name": "Phụ xịt PP đốm baget bên trong bên ngoài"
+        },
+        {
+          "code": "DPP60004",
+          "name": "Phụ PP trải áo các vị trí lá cổ 2 mặt ,khủy vai, nắp túi trước, manset, đốm tay"
+        },
+        {
+          "code": "DPP60005",
+          "name": "Phụ PP lá cổ 1 mặt ,khủy vai 20cm, manset"
+        },
+        {
+          "code": "DPP70001",
+          "name": "Lau PP lưng trước sau và nắp túi đồng hồ"
+        },
+        {
+          "code": "DPP70002",
+          "name": "Lau PP túi trước có nắp, phối thân trước, lai áo 118cm, lai tay"
+        },
+        {
+          "code": "DPP70003",
+          "name": "Lau PP túi trước có nắp, phối thân trước, lai áo 97cm, lai tay"
+        },
+        {
+          "code": "DPP70004",
+          "name": "Lau PP tạo hiệu ứng thời trang 2 gạc x2"
+        },
+        {
+          "code": "DPP70005",
+          "name": "Lau PP lưng trước sau"
+        },
+        {
+          "code": "DPP80001",
+          "name": "Xịt PP xịt xử lý đốm dây kéo"
+        },
+        {
+          "code": "DPP90001",
+          "name": "Phụ xịt PP xịt xử lý đốm dây kéo"
+        }
+      ]
+    },
+    {
+      "code": "WASH08",
+      "name": "NHÓM LASER",
+      "operations": [
+        {
+          "code": "PLS00001",
+          "name": "Chuẩn bị Laser : Xuất hàng từ kho quần"
+        },
+        {
+          "code": "PLS00002",
+          "name": "Chuẩn bị Laser : Gấp xếp + phân size + phân giàn"
+        },
+        {
+          "code": "PLS00003",
+          "name": "Chuẩn bị Laser : Ủi 2 cạnh sườn x2"
+        },
+        {
+          "code": "PLS00004",
+          "name": "Chuẩn bị Laser : Khui bọc tháo bó hàng"
+        },
+        {
+          "code": "PLS00005",
+          "name": "Giao hàng laser cho wash"
+        },
+        {
+          "code": "PLS00006",
+          "name": "Giao hàng laser cho kho"
+        },
+        {
+          "code": "PLS00007",
+          "name": "QC công đoạn laser kiểm đếm"
+        },
+        {
+          "code": "PLS00008",
+          "name": "QC công đoạn laser kiểm đếm cột bó hàng"
+        },
+        {
+          "code": "PLS00009",
+          "name": "QC công đoạn laser kiểm đếm cột bó chi tiết (1 bó 150pcs)"
+        },
+        {
+          "code": "PLS00010",
+          "name": "Sấy laser"
+        },
+        {
+          "code": "PLS00011",
+          "name": "Chuẩn bị Laser : Ủi nắp túi trước + 2 nắp túi sau"
+        },
+        {
+          "code": "PLS00012",
+          "name": "Chuẩn bị Laser : Ủi túi trước x1"
+        },
+        {
+          "code": "PLS00013",
+          "name": "Chuẩn bị Laser : Ủi lai quần x1"
+        },
+        {
+          "code": "LSO00",
+          "name": "Sấy Ozon 60pcs"
+        },
+        {
+          "code": "LAS10001",
+          "name": "Laser 11s"
+        },
+        {
+          "code": "LAS10002",
+          "name": "Laser 15s"
+        },
+        {
+          "code": "LAS10003",
+          "name": "Laser 21s"
+        },
+        {
+          "code": "LAS10004",
+          "name": "Laser 22s"
+        },
+        {
+          "code": "LAS10005",
+          "name": "Laser 23s"
+        },
+        {
+          "code": "LAS10006",
+          "name": "Laser 25s"
+        },
+        {
+          "code": "LAS10007",
+          "name": "Laser 26s"
+        },
+        {
+          "code": "LAS10008",
+          "name": "Laser 29s"
+        },
+        {
+          "code": "LAS10009",
+          "name": "Laser 33s"
+        },
+        {
+          "code": "LAS10010",
+          "name": "Laser 36s"
+        },
+        {
+          "code": "LAS10011",
+          "name": "Laser 39s"
+        },
+        {
+          "code": "LAS10012",
+          "name": "Laser 40s"
+        },
+        {
+          "code": "LAS10013",
+          "name": "Laser 41s"
+        },
+        {
+          "code": "LAS10014",
+          "name": "Laser 42s"
+        },
+        {
+          "code": "LAS10015",
+          "name": "Laser 43s"
+        },
+        {
+          "code": "LAS10016",
+          "name": "Laser 44s"
+        },
+        {
+          "code": "LAS10017",
+          "name": "Laser 45s"
+        },
+        {
+          "code": "LAS10018",
+          "name": "Laser 46s"
+        },
+        {
+          "code": "LAS10019",
+          "name": "Laser 47s"
+        },
+        {
+          "code": "LAS10020",
+          "name": "Laser 48s"
+        },
+        {
+          "code": "LAS10021",
+          "name": "Laser 49s"
+        },
+        {
+          "code": "LAS10022",
+          "name": "Laser 50s"
+        },
+        {
+          "code": "LAS10023",
+          "name": "Laser 51s"
+        },
+        {
+          "code": "LAS10024",
+          "name": "Laser 52s"
+        },
+        {
+          "code": "LAS10025",
+          "name": "Laser 53s"
+        },
+        {
+          "code": "LAS10026",
+          "name": "Laser 54s"
+        },
+        {
+          "code": "LAS10027",
+          "name": "Laser 55s"
+        },
+        {
+          "code": "LAS10028",
+          "name": "Laser 56s"
+        },
+        {
+          "code": "LAS10029",
+          "name": "Laser 59s"
+        },
+        {
+          "code": "LAS10030",
+          "name": "Laser 62s"
+        },
+        {
+          "code": "LAS10031",
+          "name": "Laser 66s"
+        },
+        {
+          "code": "LAS10032",
+          "name": "Laser 69s"
+        },
+        {
+          "code": "LAS10033",
+          "name": "Laser 136s"
+        },
+        {
+          "code": "LAS10034",
+          "name": "Laser 207s"
+        },
+        {
+          "code": "LAS10035",
+          "name": "Laser 228s"
+        },
+        {
+          "code": "LAS10036",
+          "name": "Laser 258s"
+        },
+        {
+          "code": "LAS20001",
+          "name": "Laser tái chế 20s"
+        },
+        {
+          "code": "LAS20002",
+          "name": "Laser tái chế 24s"
+        },
+        {
+          "code": "LAS20003",
+          "name": "Laser tái chế 31s"
+        },
+        {
+          "code": "LAS20004",
+          "name": "Laser tái chế 33s"
+        },
+        {
+          "code": "LAS20005",
+          "name": "Laser tái chế 34s"
+        },
+        {
+          "code": "LAS20006",
+          "name": "Laser tái chế 37s"
+        },
+        {
+          "code": "LAS20007",
+          "name": "Laser tái chế 38s"
+        },
+        {
+          "code": "LAS20008",
+          "name": "Laser tái chế 44s"
+        },
+        {
+          "code": "LAS20009",
+          "name": "Laser tái chế 45s"
+        },
+        {
+          "code": "LAS20010",
+          "name": "Laser tái chế 48s"
+        },
+        {
+          "code": "LAS20011",
+          "name": "Laser tái chế 55s"
+        },
+        {
+          "code": "LAS20012",
+          "name": "Laser tái chế 58s"
+        },
+        {
+          "code": "LAS20013",
+          "name": "Laser tái chế 65s"
+        },
+        {
+          "code": "LAS20014",
+          "name": "Laser tái chế 67s"
+        },
+        {
+          "code": "LAS20015",
+          "name": "Laser tái chế 68s"
+        },
+        {
+          "code": "LAS20016",
+          "name": "Laser tái chế 71s"
+        },
+        {
+          "code": "LAS20017",
+          "name": "Laser tái chế 72s"
+        },
+        {
+          "code": "LAS20018",
+          "name": "Laser tái chế 73s"
+        },
+        {
+          "code": "LAS20019",
+          "name": "Laser tái chế 75s"
+        },
+        {
+          "code": "LAS20020",
+          "name": "Laser tái chế 76s"
+        },
+        {
+          "code": "LAS20021",
+          "name": "Laser tái chế 77s"
+        },
+        {
+          "code": "LAS20022",
+          "name": "Laser tái chế 78s"
+        },
+        {
+          "code": "LAS20023",
+          "name": "Laser tái chế 79s"
+        },
+        {
+          "code": "LAS20024",
+          "name": "Laser tái chế 81s"
+        },
+        {
+          "code": "LAS20025",
+          "name": "Laser tái chế 111s"
+        },
+        {
+          "code": "LAS20026",
+          "name": "Laser tái chế 126s"
+        },
+        {
+          "code": "LAS20027",
+          "name": "Laser tái chế 131s"
+        },
+        {
+          "code": "LST30001",
+          "name": "Chuẩn bị Laser tái chế: Gấp xếp + phân size + phân giàn"
+        },
+        {
+          "code": "LST30002",
+          "name": "Giao nhận hàng tái chế cho QC"
+        },
+        {
+          "code": "LST30003",
+          "name": "QC công đoạn laser kiểm đếm tái chế"
+        },
+        {
+          "code": "LAS40001",
+          "name": "Laser bán phần 32s"
+        },
+        {
+          "code": "LAS40002",
+          "name": "Laser bán phần 21s"
+        }
+      ]
+    }
+  ]
+}

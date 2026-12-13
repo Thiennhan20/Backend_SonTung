@@ -1474,3 +1474,86 @@ describe('Phân quyền theo user, Luân chuyển bộ phận, Thông báo, Sả
     expect(confirm.body.payslip.workerConfirmed).toBe(true);
   });
 });
+
+// ======================================================================
+describe('Bản demo: đăng nhập bằng phần số của mã NV + ghi sản lượng theo Nhóm → Công đoạn', () => {
+  const loginRaw = (identifier: string) =>
+    ctx.app.inject({ method: 'POST', url: '/api/auth/login', payload: { identifier, password: '123456' } });
+
+  it('Đăng nhập bằng số phía sau mã NV (bỏ chữ, có/không số 0 đầu); trùng số → báo nhập mã đầy đủ', async () => {
+    for (const id of ['0108', '108', 'st0108', 'ST0108']) {
+      const r = await loginRaw(id);
+      expect(r.statusCode, id).toBe(200);
+      expect(r.json().employee.code).toBe('ST0108');
+    }
+    // Mã toàn số vẫn đăng nhập như cũ
+    expect((await loginRaw('20071311')).statusCode).toBe(200);
+    expect((await loginRaw('99999')).json().code).toBe('EMPLOYEE_NOT_FOUND');
+
+    // Tạo thêm NV mã XY0108 → số 0108 trùng 2 người
+    const admin = await as('ADMIN');
+    const created = await admin('POST', '/admin/employees', {
+      code: 'XY0108', name: 'Trùng số', initialAssignments: [{ positionId: 'pos-hr-bep', titleId: 'title-worker' }],
+    });
+    expect(created.status).toBe(201);
+    const amb = await loginRaw('0108');
+    expect(amb.statusCode).toBe(401);
+    expect(amb.json().code).toBe('AMBIGUOUS_EMPLOYEE_CODE');
+    expect((await loginRaw('XY0108')).statusCode).toBe(200);
+  });
+
+  it('Chọn đơn → Nhóm → Công đoạn → nhập số lượng (chờ duyệt), chặn sai nhóm / sai loại đơn / vượt số lượng đơn', async () => {
+    const worker = await as('ST0108');
+    const leader = await as('20071311');
+
+    // Tìm đơn theo PS / mã đơn
+    const found = await worker('GET', '/production/orders?q=PO-MAY-2611');
+    expect(found.status).toBe(200);
+    expect(found.body.orders.map((o: any) => o.id)).toContain('ord-may-01');
+
+    const log = await worker('POST', '/production/logs/by-operation', {
+      orderId: 'ord-may-01', groupCode: 'MAY01', operationCode: 'NLD001', quantity: 120,
+    });
+    expect(log.status).toBe(201);
+    expect(log.body.log).toMatchObject({
+      orderCode: 'PO-MAY-2611-01', operationGroupCode: 'MAY01', operationCode: 'NLD001',
+      quantity: 120, status: 'pending', employeeCode: 'ST0108', orderOpId: null,
+    });
+    expect(log.body.message).toContain('Đã ghi nhận 120 sản phẩm');
+
+    // Công đoạn không thuộc nhóm / công đoạn Wash gắn vào đơn May → 422
+    const wrongGroup = await worker('POST', '/production/logs/by-operation', {
+      orderId: 'ord-may-01', groupCode: 'MAY02', operationCode: 'NLD001', quantity: 1,
+    });
+    expect(wrongGroup.body.code).toBe('OPERATION_NOT_IN_GROUP');
+    const washOnMay = await worker('POST', '/production/logs/by-operation', {
+      orderId: 'ord-may-01', groupCode: 'WASH01', operationCode: 'DCB10001', quantity: 1,
+    });
+    expect(washOnMay.body.code).toBe('OPERATION_NOT_IN_GROUP');
+    // Đơn Wash nhận công đoạn Wash
+    const wash = await worker('POST', '/production/logs/by-operation', {
+      orderId: 'ord-wash-01', groupCode: 'WASH01', operationCode: 'DCB10001', quantity: 5,
+    });
+    expect(wash.status).toBe(201);
+
+    // Đơn May 500 cái: đã ghi 120 → ghi thêm 400 bị chặn, 380 thì được
+    const over = await worker('POST', '/production/logs/by-operation', {
+      orderId: 'ord-may-01', groupCode: 'MAY01', operationCode: 'NLD001', quantity: 400,
+    });
+    expect(over.status).toBe(422);
+    expect(over.body.code).toBe('QUANTITY_EXCEEDS_ORDER_TARGET');
+
+    // Sửa phiếu (vẫn chặn vượt) rồi Tổ trưởng duyệt
+    const logId = log.body.log.id;
+    expect((await worker('PUT', `/production/logs/${logId}`, { quantity: 501 })).body.code).toBe('QUANTITY_EXCEEDS_ORDER_TARGET');
+    expect((await worker('PUT', `/production/logs/${logId}`, { quantity: 150 })).status).toBe(200);
+    const rv = await leader('POST', `/production/logs/${logId}/review`, { action: 'approve', adjustedQuantity: 140 });
+    expect(rv.status).toBe(200);
+    expect(rv.body.log).toMatchObject({ status: 'approved', quantity: 140 });
+
+    // Công nhân xem lại phiếu của mình
+    const mine = await worker('GET', '/production/logs?scope=mine');
+    expect(mine.status).toBe(200);
+    expect(mine.body.logs.find((l: any) => l.id === logId)).toMatchObject({ operationGroupName: 'NHÓM PHỤ, LẤY DẤU', quantity: 140 });
+  });
+});

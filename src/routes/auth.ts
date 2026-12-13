@@ -113,6 +113,21 @@ export async function authRoutes(fastify: FastifyInstance) {
         code = target;
       }
     }
+    // Đăng nhập bằng phần SỐ phía sau mã NV (VD "0108" hoặc "108" → ST0108); mã toàn số vẫn gõ đầy đủ như cũ
+    if (/^\d+$/.test(raw) && !(await pool.query('SELECT 1 FROM employees WHERE code = $1', [raw])).rowCount) {
+      const matches = (await pool.query<{ code: string }>(
+        `SELECT code FROM employees
+          WHERE code ~ '^[A-Z]+[0-9]+$'
+            AND ltrim(regexp_replace(code, '^[A-Z]+', ''), '0') = ltrim($1, '0')
+          ORDER BY code LIMIT 5`,
+        [raw],
+      )).rows;
+      if (matches.length > 1) {
+        throw unauthorized('AMBIGUOUS_EMPLOYEE_CODE',
+          `Số "${raw}" trùng với nhiều mã nhân viên (${matches.map((m) => m.code).join(', ')}). Vui lòng nhập mã đầy đủ.`);
+      }
+      if (matches.length === 1) code = matches[0].code;
+    }
     const { rows } = await pool.query(
       'SELECT code, status, password_hash, failed_login_count, locked_until FROM employees WHERE code = $1', [code]);
     const emp = rows[0];
