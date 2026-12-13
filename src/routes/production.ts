@@ -14,6 +14,7 @@ import { conflict, forbidden, notFound, unprocessable } from '../lib/errors.js';
 import { vnDateIso } from '../lib/time.js';
 import { auth, Code, DateIso, OptionalDateIso, ProductionOrderStatusSchema, ProductionTypeSchema } from '../schemas.js';
 import { sendNotification } from '../services/notifications.js';
+import { findGroupOperation } from '../services/operation-groups.js';
 import { audit, type AuthUser } from '../services/org.js';
 
 const tags = ['Production'];
@@ -79,6 +80,8 @@ function mapLog(r: any) {
     orderType: r.order_type as 'may' | 'wash',
     operationCode: r.operation_code,
     operationName: r.operation_name,
+    operationGroupCode: r.operation_group_code ?? '',
+    operationGroupName: r.operation_group_name ?? '',
     employeeCode: r.employee_code,
     employeeName: r.employee_name,
     department: r.department ?? '',
@@ -94,6 +97,34 @@ function mapLog(r: any) {
     reviewNote: r.review_note ?? '',
     createdAt: new Date(r.created_at).toISOString(),
   };
+}
+
+/**
+ * Số lượng còn được ghi cho 1 phiếu (không tính chính phiếu đó).
+ *  - Phiếu gắn công đoạn của đơn (order_op_id): chỉ tiêu = chỉ tiêu công đoạn trong đơn.
+ *  - Phiếu chọn theo Nhóm → Công đoạn (order_op_id trống): chỉ tiêu = số lượng đơn hàng, cộng dồn theo mã công đoạn.
+ */
+async function remainingForLog(c: any, cur: any): Promise<{ targetQty: number; otherUsed: number; remaining: number }> {
+  let targetQty: number;
+  let otherUsed: number;
+  if (cur.order_op_id) {
+    const opRow = (await c.query('SELECT target_qty FROM production_order_operations WHERE id = $1 FOR UPDATE', [cur.order_op_id])).rows[0];
+    targetQty = Number(opRow?.target_qty ?? 0);
+    otherUsed = Number((await c.query(
+      `SELECT COALESCE(SUM(quantity), 0) AS n FROM production_logs
+        WHERE order_op_id = $1 AND id <> $2 AND status IN ('pending', 'approved')`,
+      [cur.order_op_id, cur.id],
+    )).rows[0].n);
+  } else {
+    const ord = (await c.query('SELECT target_qty FROM production_orders WHERE id = $1 FOR UPDATE', [cur.order_id])).rows[0];
+    targetQty = Number(ord?.target_qty ?? 0);
+    otherUsed = Number((await c.query(
+      `SELECT COALESCE(SUM(quantity), 0) AS n FROM production_logs
+        WHERE order_id = $1 AND order_op_id IS NULL AND operation_code = $2 AND id <> $3 AND status IN ('pending', 'approved')`,
+      [cur.order_id, cur.operation_code, cur.id ?? ''],
+    )).rows[0].n);
+  }
+  return { targetQty, otherUsed, remaining: Math.max(0, targetQty - otherUsed) };
 }
 
 const OperationBody = z.object({
@@ -880,6 +911,84 @@ export async function productionRoutes(fastify: FastifyInstance) {
     };
   });
 
+  app.post('/production/logs/by-operation', {
+    onRequest: [app.requirePerm('prod:log')],
+    schema: {
+      tags,
+      summary: 'Công nhân chọn đơn hàng → Nhóm công đoạn → Công đoạn rồi nhập số lượng (bản demo, chờ duyệt)',
+      security: auth,
+      body: z.object({
+        orderId: z.string().min(1),
+        groupCode: z.string().trim().min(1, 'Vui lòng chọn Nhóm công đoạn').max(20),
+        operationCode: z.string().trim().min(1, 'Vui lòng chọn Công đoạn').max(20),
+        workDate: DateIso.optional(),
+        quantity: z.coerce.number().int().min(1, 'Số lượng phải > 0').max(1_000_000),
+        note: z.string().trim().max(500).optional().default(''),
+      }),
+    },
+  }, async (req, reply) => {
+    if (req.auth.status === 'on_leave') {
+      throw forbidden('ON_LEAVE_BLOCKED', 'Tài khoản đang ở trạng thái Tạm nghỉ / Chờ nghỉ việc nên không thể báo sản lượng.');
+    }
+    const b = req.body;
+    const workDate = b.workDate ?? vnDateIso(clock());
+
+    const created = await tx(pool, async (c) => {
+      const order = (await c.query('SELECT * FROM production_orders WHERE id = $1 FOR UPDATE', [b.orderId])).rows[0];
+      if (!order) throw notFound('ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+      if (order.status !== 'in_progress') {
+        throw unprocessable('ORDER_NOT_IN_PROGRESS', `Đơn hàng ${order.order_code} không ở trạng thái Đang sản xuất nên không thể ghi nhận.`);
+      }
+      const found = findGroupOperation(order.order_type, b.groupCode, b.operationCode);
+      if (!found) {
+        throw unprocessable(
+          'OPERATION_NOT_IN_GROUP',
+          `Công đoạn ${b.operationCode} không thuộc nhóm đã chọn của đơn ${order.order_type === 'may' ? 'May' : 'Wash'}.`,
+        );
+      }
+      const { targetQty, otherUsed, remaining } = await remainingForLog(c, {
+        order_id: order.id, order_op_id: null, operation_code: found.op.code, id: '',
+      });
+      if (b.quantity > remaining) {
+        throw unprocessable(
+          'QUANTITY_EXCEEDS_ORDER_TARGET',
+          `Vượt số lượng đơn hàng! Công đoạn "${found.op.name}" chỉ còn tối đa ${remaining}/${targetQty} (đã ghi/chờ duyệt ${otherUsed}).`,
+          { targetQty, usedQty: otherUsed, remaining, requested: b.quantity },
+        );
+      }
+      // Đơn giá: lấy từ danh mục công đoạn nếu có cùng mã, chưa có thì 0đ (demo chưa tính tiền)
+      const priceRow = (await c.query('SELECT unit_price FROM production_operations WHERE code = $1 AND category = $2', [found.op.code, order.order_type])).rows[0];
+      const unitPrice = roundMoney(Number(priceRow?.unit_price ?? 0));
+      const empRow = (await c.query('SELECT department FROM employees WHERE code = $1', [req.auth.employeeCode])).rows[0];
+      const logId = newId('plog');
+      const row = (await c.query(
+        `INSERT INTO production_logs(
+           id, order_id, order_op_id, order_code, order_type, operation_code, operation_name,
+           operation_group_code, operation_group_name,
+           employee_code, employee_name, department, work_date, quantity, unit_price, total_amount, note, status
+         ) VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'pending')
+         RETURNING *`,
+        [
+          logId, order.id, order.order_code, order.order_type, found.op.code, found.op.name,
+          found.group.code, found.group.name,
+          req.auth.employeeCode, req.auth.employeeName, empRow?.department ?? '',
+          workDate, b.quantity, unitPrice, roundMoney(b.quantity * unitPrice), b.note,
+        ],
+      )).rows[0];
+      await audit(c, req.auth.employeeCode, 'production_log.create', logId, {
+        orderCode: order.order_code, groupCode: found.group.code, operationCode: found.op.code, quantity: b.quantity,
+      });
+      return mapLog(row);
+    });
+
+    reply.status(201);
+    return {
+      ok: true,
+      log: created,
+      message: `Đã ghi nhận ${created.quantity} sản phẩm – ${created.operationName} (đơn ${created.orderCode}). Đang chờ Tổ trưởng duyệt.`,
+    };
+  });
+
   app.put('/production/logs/:id', {
     onRequest: [app.requirePerm('prod:log')],
     schema: {
@@ -904,18 +1013,7 @@ export async function productionRoutes(fastify: FastifyInstance) {
       if (cur.status !== 'pending') {
         throw conflict('LOG_ALREADY_REVIEWED', 'Phiếu sản lượng đã được xử lý, không thể sửa.');
       }
-      const opRow = (await c.query('SELECT * FROM production_order_operations WHERE id = $1 FOR UPDATE', [cur.order_op_id])).rows[0];
-      const otherUsed = Number(
-        (
-          await c.query(
-            `SELECT COALESCE(SUM(quantity), 0) AS n FROM production_logs
-              WHERE order_op_id = $1 AND id <> $2 AND status IN ('pending', 'approved')`,
-            [cur.order_op_id, cur.id],
-          )
-        ).rows[0].n,
-      );
-      const targetQty = Number(opRow.target_qty);
-      const remaining = Math.max(0, targetQty - otherUsed);
+      const { targetQty, remaining } = await remainingForLog(c, cur);
       if (b.quantity > remaining) {
         throw unprocessable(
           'QUANTITY_EXCEEDS_ORDER_TARGET',
@@ -980,17 +1078,7 @@ export async function productionRoutes(fastify: FastifyInstance) {
 
       let nextQty = Number(cur.quantity);
       if (b.action === 'approve' && b.adjustedQuantity !== undefined) {
-        const opRow = (await c.query('SELECT target_qty FROM production_order_operations WHERE id = $1 FOR UPDATE', [cur.order_op_id])).rows[0];
-        const otherUsed = Number(
-          (
-            await c.query(
-              `SELECT COALESCE(SUM(quantity), 0) AS n FROM production_logs
-                WHERE order_op_id = $1 AND id <> $2 AND status IN ('pending', 'approved')`,
-              [cur.order_op_id, cur.id],
-            )
-          ).rows[0].n,
-        );
-        const remaining = Math.max(0, Number(opRow.target_qty) - otherUsed);
+        const { remaining } = await remainingForLog(c, cur);
         if (b.adjustedQuantity > remaining) {
           throw unprocessable('QUANTITY_EXCEEDS_ORDER_TARGET', `Số lượng điều chỉnh vượt giới hạn còn lại của đơn hàng (${remaining}).`);
         }

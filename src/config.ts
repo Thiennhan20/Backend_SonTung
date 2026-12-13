@@ -24,7 +24,7 @@ export const config = {
   testDatabaseUrl: process.env.TEST_DATABASE_URL ?? '',
   dbPoolMax: int('DB_POOL_MAX', 20),
   jwtSecret: process.env.JWT_SECRET ?? '',
-  sessionDays: int('SESSION_DAYS', 30),
+  sessionDays: int('SESSION_DAYS', 180),
   /** Bật các API dành cho kiểm thử: quick-login, test-mode (bỏ khóa giờ), reset dữ liệu. TẮT khi chạy thật. */
   allowTestMode: bool('ALLOW_TEST_MODE', env !== 'production'),
   /** true = bắt buộc gửi authCode đúng mã công ty khi đăng nhập. */

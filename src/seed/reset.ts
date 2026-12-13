@@ -26,7 +26,7 @@ const DATA_TABLES = [
   'audit_logs', 'ot_workers', 'ot_approval_steps', 'ot_orders', 'ot_shift_presets',
   'scan_logs', 'meal_selections', 'department_meal_stats', 'shift_meal_plans', 'daily_menus',
   'user_settings', 'sessions', 'employee_assignments', 'employees',
-  'job_title_permissions', 'job_titles', 'work_positions', 'permissions',
+  'job_title_permissions', 'job_titles', 'work_positions', 'factories', 'permissions',
 ];
 
 export async function resetDatabase(pool: Db, clock: Clock): Promise<{ today: string }> {
