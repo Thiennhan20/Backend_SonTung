@@ -4,12 +4,27 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { requiresPasswordChangeFor } from '../config.js';
 import { tx, type Queryable } from '../db.js';
 import { AppError, badRequest, forbidden, notFound, unauthorized } from '../lib/errors.js';
 import { DEFAULT_PASSWORD } from '../seed/data.js';
 import { hashSecret, verifySecret } from '../lib/password.js';
-import { PERMISSION_CATALOG, ROLE_LABELS } from '../lib/rbac.js';
-import { assignmentsAtPosition, assignmentsOf, audit, employeeProfile, getEmployee, type AuthUser } from '../services/org.js';
+import { effectiveRoleOf, PERMISSION_CATALOG, ROLE_LABELS } from '../lib/rbac.js';
+import { buildBootstrapPayload } from '../services/bootstrap.js';
+import { sendNotification } from '../services/notifications.js';
+import {
+  assignmentsAtPosition,
+  assignmentsOf,
+  audit,
+  EMPLOYEE_COLUMNS,
+  employeeProfile,
+  getEmployee,
+  permissionsOf,
+  publicEmployee,
+  type AuthUser,
+  type EmployeeStatus,
+  type PublicEmployee,
+} from '../services/org.js';
 import { auth } from '../schemas.js';
 
 /** Bí danh tài khoản GES → nhân viên 20061501 (spec 5.1) */
@@ -27,57 +42,159 @@ export async function authRoutes(fastify: FastifyInstance) {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
   const { pool, clock, cfg } = app.deps;
 
-  async function createSession(q: Queryable, code: string, extra: {
-    authCode?: string; gesAccount?: string; deviceId?: string; rememberMe?: boolean;
-  }) {
-    const profile = await employeeProfile(q, code);
-    if (!profile) throw notFound('EMPLOYEE_NOT_FOUND', `Không tìm thấy mã nhân viên ${code}.`);
-    if (profile.employee.status === 'resigned') {
+  async function resolveIdentifierCode(identifier: string, asBadRequest = false): Promise<{ raw: string; code: string }> {
+    const raw = identifier.trim().toUpperCase();
+    let code = raw;
+    if (ALIASES[raw]) {
+      const target = ALIASES[raw];
+      if ((await pool.query('SELECT 1 FROM employees WHERE code = $1', [target])).rowCount) {
+        code = target;
+      }
+    }
+    // Đăng nhập / tra cứu bằng phần SỐ phía sau mã NV (VD "0108" hoặc "108" → ST0108); mã toàn số vẫn gõ đầy đủ như cũ
+    if (/^\d+$/.test(raw) && !(await pool.query('SELECT 1 FROM employees WHERE code = $1', [raw])).rowCount) {
+      const matches = (await pool.query<{ code: string }>(
+        `SELECT code FROM employees
+          WHERE code ~ '^[A-Z]+[0-9]+$'
+            AND ltrim(regexp_replace(code, '^[A-Z]+', ''), '0') = ltrim($1, '0')
+          ORDER BY code LIMIT 5`,
+        [raw],
+      )).rows;
+      if (matches.length > 1) {
+        const msg = `Số "${raw}" trùng với nhiều mã nhân viên (${matches.map((m) => m.code).join(', ')}). Vui lòng nhập mã đầy đủ.`;
+        throw asBadRequest ? badRequest('AMBIGUOUS_EMPLOYEE_CODE', msg) : unauthorized('AMBIGUOUS_EMPLOYEE_CODE', msg);
+      }
+      if (matches.length === 1) code = matches[0].code;
+    }
+    return { raw, code };
+  }
+
+  async function createSessionCore(
+    q: Queryable,
+    code: string,
+    extra: {
+      authCode?: string;
+      gesAccount?: string;
+      deviceId?: string;
+      rememberMe?: boolean;
+      auditLogin?: boolean;
+    },
+    preloaded?: {
+      employee: PublicEmployee;
+      themePreference: 'system' | 'light' | 'dark';
+      bypassTimeLock: boolean;
+      mustChangePassword: boolean;
+    },
+  ) {
+    let employee: PublicEmployee;
+    let assignments;
+    let permissions;
+    let effectiveRole;
+    let themePreference: 'system' | 'light' | 'dark';
+    let bypassTimeLock: boolean;
+    let rawMustChangePassword: boolean;
+
+    if (preloaded) {
+      employee = preloaded.employee;
+      themePreference = preloaded.themePreference;
+      bypassTimeLock = preloaded.bypassTimeLock;
+      rawMustChangePassword = preloaded.mustChangePassword;
+      [assignments, permissions] = await Promise.all([assignmentsOf(q, [code]), permissionsOf(q, code)]);
+      effectiveRole = effectiveRoleOf(permissions);
+    } else {
+      const profile = await employeeProfile(q, code);
+      if (!profile) throw notFound('EMPLOYEE_NOT_FOUND', `Không tìm thấy mã nhân viên ${code}.`);
+      employee = profile.employee;
+      assignments = profile.assignments;
+      permissions = profile.permissions;
+      effectiveRole = profile.effectiveRole;
+      const settings = (
+        await q.query(
+          `SELECT us.theme_preference, us.bypass_time_lock, e.must_change_password
+             FROM employees e LEFT JOIN user_settings us ON us.employee_code = e.code WHERE e.code = $1`,
+          [code],
+        )
+      ).rows[0];
+      themePreference = (settings?.theme_preference ?? 'system') as 'system' | 'light' | 'dark';
+      bypassTimeLock = Boolean(settings?.bypass_time_lock ?? false);
+      rawMustChangePassword = Boolean(settings?.must_change_password);
+    }
+
+    if (employee.status === 'resigned') {
       throw forbidden('EMPLOYEE_RESIGNED', `Tài khoản ${code} hiện ở trạng thái "Đã nghỉ việc" nên không thể đăng nhập.`);
     }
-    const primary = profile.assignments.find((a) => a.isPrimary) ?? profile.assignments[0];
+    const primary = assignments.find((a) => a.isPrimary) ?? assignments[0];
     const now = clock();
     const remember = extra.rememberMe ?? true;
     const ttlMs = remember ? cfg.sessionDays * 86_400_000 : 12 * 3_600_000;
-    const { rows } = await q.query(
+    const sessionInsert = q.query(
       `INSERT INTO sessions(employee_code, active_position_id, auth_code, ges_account, device_id, remember_me, logged_in_at, expires_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [code, primary?.positionId ?? null, extra.authCode ?? '', extra.gesAccount ?? '',
-        extra.deviceId ?? '', remember, now, new Date(now.getTime() + ttlMs)],
+      [
+        code,
+        primary?.positionId ?? null,
+        extra.authCode ?? '',
+        extra.gesAccount ?? '',
+        extra.deviceId ?? '',
+        remember,
+        now,
+        new Date(now.getTime() + ttlMs),
+      ],
     );
-    const settings = (await q.query(
-      `SELECT us.theme_preference, us.bypass_time_lock, e.must_change_password
-         FROM employees e LEFT JOIN user_settings us ON us.employee_code = e.code WHERE e.code = $1`, [code])).rows[0];
-    const mustChangePassword = cfg.forcePasswordChange && !!settings?.must_change_password;
-    const token = app.jwt.sign({ sid: rows[0].id, code }, { expiresIn: Math.floor(ttlMs / 1000) });
+    const [sessionRes] = await Promise.all([
+      sessionInsert,
+      extra.auditLogin ? audit(q, code, 'auth.login', code, { deviceId: extra.deviceId ?? null }) : Promise.resolve(),
+    ]);
+    const sessionId = sessionRes.rows[0].id as string;
+    const isAdmin = effectiveRole === 'admin' || permissions.includes('admin:hr');
+    const mustChangePassword = requiresPasswordChangeFor(cfg.forcePasswordChange, isAdmin) && rawMustChangePassword;
+    const token = app.jwt.sign({ sid: sessionId, code }, { expiresIn: Math.floor(ttlMs / 1000) });
     return {
-      ok: true as const,
-      token,
-      /** true → app phải chuyển ngay sang màn hình Đổi mật khẩu (các API khác trả 403 PASSWORD_CHANGE_REQUIRED) */
-      mustChangePassword,
-      session: {
-        employeeCode: code,
-        authCode: extra.authCode ?? '',
-        gesAccount: extra.gesAccount ?? '',
-        deviceId: extra.deviceId ?? '',
-        rememberMe: remember,
-        loggedInAt: now.toISOString(),
-        activePositionId: primary?.positionId ?? null,
-        themePreference: settings?.theme_preference ?? 'system',
-        bypassTimeLock: settings?.bypass_time_lock ?? false,
+      sessionId,
+      payload: {
+        ok: true as const,
+        token,
+        /** true → app phải chuyển ngay sang màn hình Đổi mật khẩu (các API khác trả 403 PASSWORD_CHANGE_REQUIRED) */
+        mustChangePassword,
+        session: {
+          employeeCode: code,
+          authCode: extra.authCode ?? '',
+          gesAccount: extra.gesAccount ?? '',
+          deviceId: extra.deviceId ?? '',
+          rememberMe: remember,
+          loggedInAt: now.toISOString(),
+          activePositionId: primary?.positionId ?? null,
+          themePreference,
+          bypassTimeLock,
+        },
+        employee,
+        assignments,
+        permissionsRevoked: employee.permissionsRevoked,
+        permissions,
+        effectiveRole,
+        roleLabel: ROLE_LABELS[effectiveRole].labelVi,
+        permissionDetails: PERMISSION_CATALOG.filter((p) => permissions.includes(p.key)).map((p) => ({
+          key: p.key,
+          labelVi: p.labelVi,
+          descriptionVi: p.descriptionVi,
+        })),
       },
-      employee: profile.employee,
-      assignments: profile.assignments,
-      permissionsRevoked: profile.employee.permissionsRevoked,
-      permissions: profile.permissions,
-      effectiveRole: profile.effectiveRole,
-      roleLabel: ROLE_LABELS[profile.effectiveRole].labelVi,
-      permissionDetails: PERMISSION_CATALOG.filter((p) => profile.permissions.includes(p.key))
-        .map((p) => ({ key: p.key, labelVi: p.labelVi, descriptionVi: p.descriptionVi })),
     };
   }
 
+  async function createSession(
+    q: Queryable,
+    code: string,
+    extra: { authCode?: string; gesAccount?: string; deviceId?: string; rememberMe?: boolean },
+  ) {
+    return (await createSessionCore(q, code, extra)).payload;
+  }
+
   // ---------- POST /api/auth/login ----------
+  const EMP_COLS_E = EMPLOYEE_COLUMNS.split(', ')
+    .map((c) => `e.${c}`)
+    .join(', ');
+
   app.post('/auth/login', {
     schema: {
       tags: ['Auth'],
@@ -90,6 +207,8 @@ export async function authRoutes(fastify: FastifyInstance) {
         gesAccount: z.string().max(64).optional(),
         deviceId: z.string().max(64).optional(),
         rememberMe: z.boolean().optional(),
+        includeBootstrap: z.boolean().optional(),
+        includeMeals: z.boolean().optional(),
       }),
     },
     config: {
@@ -102,34 +221,19 @@ export async function authRoutes(fastify: FastifyInstance) {
     },
   }, async (req) => {
     const b = req.body;
-    if (cfg.requireAuthCode && b.authCode !== cfg.companyAuthCode) {
+    if (cfg.requireAuthCode && (!cfg.companyAuthCode || b.authCode !== cfg.companyAuthCode)) {
       throw unauthorized('AUTH_CODE_INVALID', 'Mã xác thực công ty (Auth code) không đúng.');
     }
-    const raw = b.identifier.trim().toUpperCase();
-    let code = raw;
-    if (ALIASES[raw]) {
-      const target = ALIASES[raw];
-      if ((await pool.query('SELECT 1 FROM employees WHERE code = $1', [target])).rowCount) {
-        code = target;
-      }
-    }
-    // Đăng nhập bằng phần SỐ phía sau mã NV (VD "0108" hoặc "108" → ST0108); mã toàn số vẫn gõ đầy đủ như cũ
-    if (/^\d+$/.test(raw) && !(await pool.query('SELECT 1 FROM employees WHERE code = $1', [raw])).rowCount) {
-      const matches = (await pool.query<{ code: string }>(
-        `SELECT code FROM employees
-          WHERE code ~ '^[A-Z]+[0-9]+$'
-            AND ltrim(regexp_replace(code, '^[A-Z]+', ''), '0') = ltrim($1, '0')
-          ORDER BY code LIMIT 5`,
-        [raw],
-      )).rows;
-      if (matches.length > 1) {
-        throw unauthorized('AMBIGUOUS_EMPLOYEE_CODE',
-          `Số "${raw}" trùng với nhiều mã nhân viên (${matches.map((m) => m.code).join(', ')}). Vui lòng nhập mã đầy đủ.`);
-      }
-      if (matches.length === 1) code = matches[0].code;
-    }
+    const { raw, code } = await resolveIdentifierCode(b.identifier);
     const { rows } = await pool.query(
-      'SELECT code, status, password_hash, failed_login_count, locked_until FROM employees WHERE code = $1', [code]);
+      `SELECT ${EMP_COLS_E}, e.password_hash, e.failed_login_count, e.locked_until, e.must_change_password,
+              COALESCE(us.theme_preference, 'system') AS theme_preference,
+              COALESCE(us.bypass_time_lock, false) AS bypass_time_lock
+         FROM employees e
+         LEFT JOIN user_settings us ON us.employee_code = e.code
+        WHERE e.code = $1`,
+      [code],
+    );
     const emp = rows[0];
     if (!emp) throw unauthorized('EMPLOYEE_NOT_FOUND', `Không tìm thấy mã nhân viên "${raw}".`);
     if (emp.status === 'resigned') {
@@ -158,9 +262,164 @@ export async function authRoutes(fastify: FastifyInstance) {
     if (emp.failed_login_count > 0 || emp.locked_until) {
       await pool.query('UPDATE employees SET failed_login_count = 0, locked_until = NULL WHERE code = $1', [code]);
     }
-    const result = await createSession(pool, code, b);
-    await audit(pool, code, 'auth.login', code, { deviceId: b.deviceId ?? null });
-    return result;
+    const employee = publicEmployee(emp);
+    const { sessionId, payload } = await createSessionCore(
+      pool,
+      code,
+      { ...b, auditLogin: true },
+      {
+        employee,
+        themePreference: emp.theme_preference,
+        bypassTimeLock: emp.bypass_time_lock,
+        mustChangePassword: Boolean(emp.must_change_password),
+      },
+    );
+
+    if (b.includeBootstrap && !payload.mustChangePassword) {
+      const authUser: AuthUser = {
+        sessionId,
+        employeeCode: code,
+        employeeName: employee.name,
+        status: employee.status as EmployeeStatus,
+        activePositionId: payload.session.activePositionId,
+        permissionsRevoked: employee.permissionsRevoked,
+        permissions: new Set(payload.permissions),
+        permissionList: payload.permissions,
+        effectiveRole: payload.effectiveRole,
+        bypassTimeLock: payload.session.bypassTimeLock,
+        themePreference: payload.session.themePreference,
+        mustChangePassword: false,
+      };
+      const bootstrap = await buildBootstrapPayload(app.deps, authUser, {
+        includeMeals: b.includeMeals ?? true,
+        prefetchedEmployee: employee,
+        prefetchedMyAssignments: payload.assignments,
+      });
+      return { ...payload, bootstrap };
+    }
+    return payload;
+  });
+
+  // ---------- POST /api/auth/forgot-password ----------
+  app.post('/auth/forgot-password', {
+    schema: {
+      tags: ['Auth'],
+      summary: 'Gửi yêu cầu đặt lại mật khẩu tới Quản trị / Nhân sự (khi nhân viên quên mật khẩu)',
+      body: z.object({
+        identifier: z.string().trim().min(1, 'Vui lòng nhập mã nhân viên').max(64),
+        note: z.string().trim().max(250).optional().default(''),
+      }),
+    },
+    config: {
+      rateLimit: {
+        max: cfg.loginRateLimit >= 1000 ? cfg.loginRateLimit : 5,
+        timeWindow: '5 minutes',
+        hook: 'preHandler',
+        keyGenerator: (req: any) => `forgot:${String(req.body?.identifier ?? '').trim().toUpperCase()}`,
+      },
+    },
+  }, async (req) => {
+    const { raw, code } = await resolveIdentifierCode(req.body.identifier, true);
+    const emp = (
+      await pool.query<{
+        code: string;
+        name: string;
+        department: string;
+        phone: string;
+        status: string;
+      }>('SELECT code, name, department, phone, status FROM employees WHERE code = $1', [code])
+    ).rows[0];
+    if (!emp) {
+      throw notFound(
+        'EMPLOYEE_NOT_FOUND',
+        `Không tìm thấy mã nhân viên "${raw}". Vui lòng kiểm tra lại hoặc liên hệ bộ phận Nhân sự.`,
+      );
+    }
+    if (emp.status === 'resigned') {
+      throw forbidden(
+        'EMPLOYEE_RESIGNED',
+        `Tài khoản ${code} hiện ở trạng thái "Đã nghỉ việc" nên không thể yêu cầu đặt lại mật khẩu.`,
+      );
+    }
+
+    const adminRows = (
+      await pool.query<{ code: string }>(
+        `SELECT e.code
+           FROM employees e
+          WHERE e.status <> 'resigned'
+            AND NOT e.permissions_revoked
+            AND NOT EXISTS (
+              SELECT 1 FROM employee_permission_overrides o
+               WHERE o.employee_code = e.code
+                 AND o.permission_key = 'admin:hr'
+                 AND o.mode = 'revoke'
+            )
+            AND (
+              EXISTS (
+                SELECT 1 FROM employee_permission_overrides o
+                 WHERE o.employee_code = e.code
+                   AND o.permission_key = 'admin:hr'
+                   AND o.mode = 'grant'
+              )
+              OR EXISTS (
+                SELECT 1 FROM employee_assignments a
+                JOIN job_title_permissions jtp ON jtp.title_id = a.title_id
+                 WHERE a.employee_code = e.code
+                   AND jtp.permission_key = 'admin:hr'
+              )
+              OR (
+                NOT EXISTS (SELECT 1 FROM employee_assignments a WHERE a.employee_code = e.code)
+                AND e.role = 'admin'
+              )
+            )
+          ORDER BY e.code`,
+      )
+    ).rows;
+    const adminCodes = adminRows.map((r) => r.code);
+    const otherAdmins = adminCodes.filter((c) => c !== emp.code);
+    const targetAdmins = otherAdmins.length > 0 ? otherAdmins : adminCodes;
+
+    if (targetAdmins.length > 0) {
+      const noteText = req.body.note.trim();
+      const lines = [
+        `Nhân viên ${emp.name} (${emp.code})${emp.department ? ` · Bộ phận: ${emp.department}` : ''} báo quên mật khẩu và đề nghị đặt lại về mặc định.`,
+        emp.phone ? `SĐT hồ sơ: ${emp.phone}` : '',
+        noteText ? `Ghi chú: ${noteText}` : '',
+        'Vui lòng vào Quản trị → Nhân sự để bấm "Đặt lại mật khẩu".',
+      ].filter(Boolean);
+      await sendNotification({
+        q: pool,
+        title: `Yêu cầu đặt lại mật khẩu: ${emp.code} — ${emp.name}`,
+        body: lines.join('\n'),
+        category: 'urgent',
+        targetType: 'employees',
+        targetValue: 'Quản trị / Nhân sự',
+        targetEmployeeCodes: targetAdmins,
+        isPinned: false,
+        senderCode: emp.code,
+        senderName: emp.name,
+        sendPush: true,
+      });
+    }
+
+    await audit(pool, emp.code, 'auth.forgot_password', emp.code, {
+      notifiedAdmins: targetAdmins.length,
+      ...(req.body.note.trim() ? { note: req.body.note.trim() } : {}),
+    });
+
+    const selfOnlyAdmin = otherAdmins.length === 0 && adminCodes.includes(emp.code);
+    const message = selfOnlyAdmin
+      ? `Đã ghi nhận yêu cầu cho ${emp.code} (${emp.name}). Vì đây là tài khoản Quản trị duy nhất, vui lòng liên hệ bộ phận IT để được đặt lại mật khẩu.`
+      : targetAdmins.length > 0
+        ? `Đã gửi yêu cầu đặt lại mật khẩu cho ${emp.code} (${emp.name}) tới bộ phận Quản trị / Nhân sự.`
+        : `Đã ghi nhận yêu cầu cho ${emp.code} (${emp.name}). Vui lòng liên hệ trực tiếp bộ phận Nhân sự / IT để đặt lại mật khẩu.`;
+
+    return {
+      ok: true as const,
+      employeeCode: emp.code,
+      notifiedAdmins: targetAdmins.length,
+      message,
+    };
   });
 
   // ---------- POST /api/auth/quick-login (chỉ môi trường test) ----------
@@ -204,7 +463,9 @@ export async function authRoutes(fastify: FastifyInstance) {
         key: p.key, labelVi: p.labelVi, descriptionVi: p.descriptionVi, granted: u.permissions.has(p.key),
       })),
       settings: { themePreference: u.themePreference, bypassTimeLock: u.bypassTimeLock },
-      mustChangePassword: cfg.forcePasswordChange && u.mustChangePassword,
+      mustChangePassword:
+        requiresPasswordChangeFor(cfg.forcePasswordChange, u.effectiveRole === 'admin' || u.permissions.has('admin:hr')) &&
+        u.mustChangePassword,
     };
   }
 

@@ -193,6 +193,15 @@ export async function assignmentsOf(q: Queryable, codes: string[]): Promise<Assi
   return rows.map(mapAssignment);
 }
 
+/** Toàn bộ phân công của công ty (tránh gửi mảng mã nhân viên lớn vào ANY($1)). */
+export async function allAssignments(q: Queryable): Promise<AssignmentView[]> {
+  const { rows } = await q.query({
+    name: 'all_assignments',
+    text: `${ASSIGNMENT_SQL} ORDER BY a.employee_code, a.is_primary DESC, a.assigned_at, a.id`,
+  });
+  return rows.map(mapAssignment);
+}
+
 export async function assignmentsAtPosition(q: Queryable, positionId: string): Promise<AssignmentView[]> {
   const { rows } = await q.query(`${ASSIGNMENT_SQL} WHERE a.position_id = $1 ORDER BY a.employee_code`, [positionId]);
   return rows.map(mapAssignment);
@@ -254,6 +263,36 @@ export async function syncPrimary(q: Queryable, code: string): Promise<void> {
        JOIN job_titles t ON t.id = a.title_id
       WHERE a.employee_code = e.code AND a.is_primary AND e.code = $1`,
     [code],
+  );
+}
+
+/**
+ * Phiên bản xử lý hàng loạt cho nhiều nhân viên cùng lúc (2 câu SQL thay vì 3N câu).
+ */
+export async function syncPrimaryMany(q: Queryable, codes: string[]): Promise<void> {
+  const unique = [...new Set(codes)].filter(Boolean);
+  if (unique.length === 0) return;
+  await q.query(
+    `WITH missing AS (
+       SELECT DISTINCT ON (employee_code) id
+         FROM employee_assignments
+        WHERE employee_code = ANY($1)
+          AND employee_code NOT IN (
+            SELECT employee_code FROM employee_assignments WHERE employee_code = ANY($1) AND is_primary
+          )
+        ORDER BY employee_code, assigned_at, id
+     )
+     UPDATE employee_assignments SET is_primary = true WHERE id IN (SELECT id FROM missing)`,
+    [unique],
+  );
+  await q.query(
+    `UPDATE employees e
+        SET department = p.department, team = p.name, role = t.base_role, title = t.name, updated_at = now()
+       FROM employee_assignments a
+       JOIN work_positions p ON p.id = a.position_id
+       JOIN job_titles t ON t.id = a.title_id
+      WHERE a.employee_code = e.code AND a.is_primary AND e.code = ANY($1)`,
+    [unique],
   );
 }
 

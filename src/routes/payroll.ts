@@ -166,6 +166,7 @@ export async function payrollRoutes(fastify: FastifyInstance) {
       }
       const codes = emps.map((e) => e.code);
 
+      const monthStart = `${b.month}-01`;
       const [prodRows, otRows, existingRows] = await Promise.all([
         c
           .query(
@@ -173,11 +174,12 @@ export async function payrollRoutes(fastify: FastifyInstance) {
                     SUM(quantity) AS qty, SUM(total_amount) AS amount
                FROM production_logs
               WHERE status = 'approved'
-                AND to_char(work_date, 'YYYY-MM') = $1
+                AND work_date >= $1::date
+                AND work_date < ($1::date + interval '1 month')
                 AND employee_code = ANY($2)
               GROUP BY employee_code, order_code, order_type, operation_code, operation_name, unit_price
               ORDER BY order_code, operation_code`,
-            [b.month, codes],
+            [monthStart, codes],
           )
           .then((r) => r.rows),
         c
@@ -186,9 +188,10 @@ export async function payrollRoutes(fastify: FastifyInstance) {
                FROM ot_workers w
                JOIN ot_orders o ON o.id = w.order_id
               WHERE o.status = 'approved'
-                AND to_char(o.date, 'YYYY-MM') = $1
+                AND o.date >= $1::date
+                AND o.date < ($1::date + interval '1 month')
                 AND w.employee_code = ANY($2)`,
-            [b.month, codes],
+            [monthStart, codes],
           )
           .then((r) => r.rows),
         c
@@ -226,9 +229,26 @@ export async function payrollRoutes(fastify: FastifyInstance) {
       }
 
       const existingMap = new Map(existingRows.map((x) => [x.employee_code, x]));
-      let createdOrUpdated = 0;
       let skippedPublished = 0;
-      const savedRows: any[] = [];
+      const toSave: {
+        id: string;
+        code: string;
+        name: string;
+        department: string;
+        positionName: string;
+        baseSalary: number;
+        allowance: number;
+        prodQty: number;
+        prodAmount: number;
+        otCount: number;
+        otHours: number;
+        otAmount: number;
+        bonus: number;
+        deduction: number;
+        netSalary: number;
+        breakdownJson: string;
+        note: string;
+      }[] = [];
 
       for (const emp of emps) {
         const existing = existingMap.get(emp.code);
@@ -249,15 +269,48 @@ export async function payrollRoutes(fastify: FastifyInstance) {
         const bonus = roundMoney(Number(existing?.bonus ?? 0));
         const deduction = roundMoney(Number(existing?.deduction ?? 0));
         const netSalary = roundMoney(baseSalary + allowance + prodAmount + otAmount + bonus - deduction);
-        const id = existing?.id ?? newId('pay');
+        toSave.push({
+          id: existing?.id ?? newId('pay'),
+          code: emp.code,
+          name: emp.name,
+          department: emp.department ?? '',
+          positionName: emp.team ?? '',
+          baseSalary,
+          allowance,
+          prodQty,
+          prodAmount,
+          otCount: otStat.count,
+          otHours: otStat.hours,
+          otAmount,
+          bonus,
+          deduction,
+          netSalary,
+          breakdownJson: JSON.stringify(breakdown),
+          note: existing?.note ?? '',
+        });
+      }
 
+      let savedRows: any[] = [];
+      if (toSave.length > 0) {
         const upserted = (
           await c.query(
             `INSERT INTO payslips(
                id, period_month, employee_code, employee_name, department, position_name,
                base_salary, allowance, production_qty, production_amount, ot_count, ot_hours, ot_amount,
                bonus, deduction, net_salary, breakdown_json, note, status, generated_by_code
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'draft',$19)
+             )
+             SELECT u.id, $1, u.code, u.name, u.dept, u.pos,
+                    u.base_sal, u.allow, u.p_qty, u.p_amt, u.o_cnt, u.o_hrs, u.o_amt,
+                    u.bonus, u.deduct, u.net, u.bk, u.note, 'draft', $2
+               FROM unnest(
+                 $3::text[], $4::text[], $5::text[], $6::text[], $7::text[],
+                 $8::numeric[], $9::numeric[], $10::int[], $11::numeric[], $12::int[], $13::numeric[], $14::numeric[],
+                 $15::numeric[], $16::numeric[], $17::numeric[], $18::jsonb[], $19::text[]
+               ) AS u(
+                 id, code, name, dept, pos,
+                 base_sal, allow, p_qty, p_amt, o_cnt, o_hrs, o_amt,
+                 bonus, deduct, net, bk, note
+               )
              ON CONFLICT (period_month, employee_code)
              DO UPDATE SET
                employee_name = EXCLUDED.employee_name,
@@ -276,15 +329,31 @@ export async function payrollRoutes(fastify: FastifyInstance) {
                updated_at = now()
              RETURNING *`,
             [
-              id, b.month, emp.code, emp.name, emp.department ?? '', emp.team ?? '',
-              baseSalary, allowance, prodQty, prodAmount, otStat.count, otStat.hours, otAmount,
-              bonus, deduction, netSalary, JSON.stringify(breakdown), existing?.note ?? '', req.auth.employeeCode,
+              b.month,
+              req.auth.employeeCode,
+              toSave.map((x) => x.id),
+              toSave.map((x) => x.code),
+              toSave.map((x) => x.name),
+              toSave.map((x) => x.department),
+              toSave.map((x) => x.positionName),
+              toSave.map((x) => x.baseSalary),
+              toSave.map((x) => x.allowance),
+              toSave.map((x) => x.prodQty),
+              toSave.map((x) => x.prodAmount),
+              toSave.map((x) => x.otCount),
+              toSave.map((x) => x.otHours),
+              toSave.map((x) => x.otAmount),
+              toSave.map((x) => x.bonus),
+              toSave.map((x) => x.deduction),
+              toSave.map((x) => x.netSalary),
+              toSave.map((x) => x.breakdownJson),
+              toSave.map((x) => x.note),
             ],
           )
-        ).rows[0];
-        savedRows.push(mapPayslip(upserted, true));
-        createdOrUpdated++;
+        ).rows;
+        savedRows = upserted.map((r) => mapPayslip(r, true));
       }
+      const createdOrUpdated = savedRows.length;
 
       await audit(c, req.auth.employeeCode, 'payroll.calculate', b.month, {
         createdOrUpdated, skippedPublished,

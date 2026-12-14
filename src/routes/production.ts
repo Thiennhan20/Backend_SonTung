@@ -478,16 +478,25 @@ export async function productionRoutes(fastify: FastifyInstance) {
 
     if (!dryRun && items.length > 0) {
       await tx(pool, async (c) => {
-        for (const it of items) {
-          await c.query(
-            `INSERT INTO production_operations(id, stt, code, name, category, unit_price, note, is_active)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,true)
-             ON CONFLICT (code)
-             DO UPDATE SET stt = EXCLUDED.stt, name = EXCLUDED.name, category = EXCLUDED.category,
-                           unit_price = EXCLUDED.unit_price, note = EXCLUDED.note, is_active = true, updated_at = now()`,
-            [newId('op'), it.stt, it.code, it.name, it.category, it.unitPrice, it.note],
-          );
-        }
+        await c.query(
+          `INSERT INTO production_operations(id, stt, code, name, category, unit_price, note, is_active)
+           SELECT u.id, u.stt, u.code, u.name, u.category, u.unit_price, u.note, true
+             FROM unnest(
+               $1::text[], $2::int[], $3::text[], $4::text[], $5::text[], $6::numeric[], $7::text[]
+             ) AS u(id, stt, code, name, category, unit_price, note)
+           ON CONFLICT (code)
+           DO UPDATE SET stt = EXCLUDED.stt, name = EXCLUDED.name, category = EXCLUDED.category,
+                         unit_price = EXCLUDED.unit_price, note = EXCLUDED.note, is_active = true, updated_at = now()`,
+          [
+            items.map(() => newId('op')),
+            items.map((it) => it.stt),
+            items.map((it) => it.code),
+            items.map((it) => it.name),
+            items.map((it) => it.category),
+            items.map((it) => it.unitPrice),
+            items.map((it) => it.note),
+          ],
+        );
         await audit(c, req.auth.employeeCode, 'production_op.import', 'excel', { count: items.length, errors: errors.length });
       });
     }
@@ -632,12 +641,27 @@ export async function productionRoutes(fastify: FastifyInstance) {
           req.auth.employeeCode, req.auth.employeeName,
         ],
       );
-      for (const op of ops) {
+      if (ops.length > 0) {
         await c.query(
           `INSERT INTO production_order_operations(
              id, order_id, operation_id, stt, operation_code, operation_name, category, unit_price, target_qty, note
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-          [newId('oop'), orderId, op.operationId, op.stt, op.operationCode, op.operationName, b.orderType, op.unitPrice, op.targetQty, op.note],
+           )
+           SELECT u.id, $1, u.op_id, u.stt, u.op_code, u.op_name, $2, u.unit_price, u.target_qty, u.note
+             FROM unnest(
+               $3::text[], $4::text[], $5::int[], $6::text[], $7::text[], $8::numeric[], $9::int[], $10::text[]
+             ) AS u(id, op_id, stt, op_code, op_name, unit_price, target_qty, note)`,
+          [
+            orderId,
+            b.orderType,
+            ops.map(() => newId('oop')),
+            ops.map((op) => op.operationId),
+            ops.map((op) => op.stt),
+            ops.map((op) => op.operationCode),
+            ops.map((op) => op.operationName),
+            ops.map((op) => op.unitPrice),
+            ops.map((op) => op.targetQty),
+            ops.map((op) => op.note),
+          ],
         );
       }
       await audit(c, req.auth.employeeCode, 'production_order.create', orderId, {
@@ -704,11 +728,18 @@ export async function productionRoutes(fastify: FastifyInstance) {
         ],
       );
 
-      for (const oldOp of existingOps) {
-        if (!nextCodes.has(oldOp.operation_code)) {
-          await c.query('DELETE FROM production_order_operations WHERE id = $1', [oldOp.id]);
-        }
-      }
+      const deleteIds = existingOps.filter((o) => !nextCodes.has(o.operation_code)).map((o) => o.id as string);
+      const toUpdateOps: {
+        id: string;
+        operationId: string | null;
+        stt: number;
+        operationName: string;
+        unitPrice: number;
+        targetQty: number;
+        note: string;
+      }[] = [];
+      const toInsertOps: typeof ops = [];
+
       for (const op of ops) {
         const old = existingByCode.get(op.operationCode);
         if (old) {
@@ -719,20 +750,66 @@ export async function productionRoutes(fastify: FastifyInstance) {
               `Chỉ tiêu công đoạn ${op.operationCode} (${op.targetQty}) không thể nhỏ hơn sản lượng đã ghi (${used}).`,
             );
           }
-          await c.query(
-            `UPDATE production_order_operations
-                SET operation_id = $2, stt = $3, operation_name = $4, category = $5, unit_price = $6, target_qty = $7, note = $8
-              WHERE id = $1`,
-            [old.id, op.operationId, op.stt, op.operationName, b.orderType, op.unitPrice, op.targetQty, op.note],
-          );
+          toUpdateOps.push({
+            id: old.id,
+            operationId: op.operationId,
+            stt: op.stt,
+            operationName: op.operationName,
+            unitPrice: op.unitPrice,
+            targetQty: op.targetQty,
+            note: op.note,
+          });
         } else {
-          await c.query(
-            `INSERT INTO production_order_operations(
-               id, order_id, operation_id, stt, operation_code, operation_name, category, unit_price, target_qty, note
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-            [newId('oop'), id, op.operationId, op.stt, op.operationCode, op.operationName, b.orderType, op.unitPrice, op.targetQty, op.note],
-          );
+          toInsertOps.push(op);
         }
+      }
+
+      if (deleteIds.length > 0) {
+        await c.query('DELETE FROM production_order_operations WHERE id = ANY($1)', [deleteIds]);
+      }
+      if (toUpdateOps.length > 0) {
+        await c.query(
+          `UPDATE production_order_operations AS t
+              SET operation_id = u.op_id, stt = u.stt, operation_name = u.op_name,
+                  category = $1, unit_price = u.unit_price, target_qty = u.target_qty, note = u.note
+             FROM unnest(
+               $2::text[], $3::text[], $4::int[], $5::text[], $6::numeric[], $7::int[], $8::text[]
+             ) AS u(id, op_id, stt, op_name, unit_price, target_qty, note)
+            WHERE t.id = u.id`,
+          [
+            b.orderType,
+            toUpdateOps.map((x) => x.id),
+            toUpdateOps.map((x) => x.operationId),
+            toUpdateOps.map((x) => x.stt),
+            toUpdateOps.map((x) => x.operationName),
+            toUpdateOps.map((x) => x.unitPrice),
+            toUpdateOps.map((x) => x.targetQty),
+            toUpdateOps.map((x) => x.note),
+          ],
+        );
+      }
+      if (toInsertOps.length > 0) {
+        await c.query(
+          `INSERT INTO production_order_operations(
+             id, order_id, operation_id, stt, operation_code, operation_name, category, unit_price, target_qty, note
+           )
+           SELECT u.id, $1, u.op_id, u.stt, u.op_code, u.op_name, $2, u.unit_price, u.target_qty, u.note
+             FROM unnest(
+               $3::text[], $4::text[], $5::int[], $6::text[], $7::text[], $8::numeric[], $9::int[], $10::text[]
+             ) AS u(id, op_id, stt, op_code, op_name, unit_price, target_qty, note)`,
+          [
+            id,
+            b.orderType,
+            toInsertOps.map(() => newId('oop')),
+            toInsertOps.map((op) => op.operationId),
+            toInsertOps.map((op) => op.stt),
+            toInsertOps.map((op) => op.operationCode),
+            toInsertOps.map((op) => op.operationName),
+            toInsertOps.map((op) => op.unitPrice),
+            toInsertOps.map((op) => op.targetQty),
+            toInsertOps.map((op) => op.note),
+          ],
+        );
       }
       await audit(c, req.auth.employeeCode, 'production_order.update', id, { orderCode: b.orderCode, status: b.status });
     });

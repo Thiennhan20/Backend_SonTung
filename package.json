@@ -18,6 +18,7 @@
   "author": "",
   "license": "UNLICENSED",
   "dependencies": {
+    "@fastify/compress": "^9.4.2",
     "@fastify/cors": "^11.4.3",
     "@fastify/jwt": "^10.2.8",
     "@fastify/multipart": "^10.1.9",

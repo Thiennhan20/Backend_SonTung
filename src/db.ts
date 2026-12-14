@@ -14,6 +14,8 @@ export type Queryable = pg.Pool | pg.PoolClient;
 export interface PoolOptions {
   /** Đóng kết nối nhàn rỗi sau bao lâu (ms). 0 = giữ mãi (dùng cho server chạy lâu dài). */
   idleTimeoutMillis?: number;
+  /** Số kết nối tối thiểu giữ ấm sẵn trong pool. */
+  min?: number;
 }
 
 const BACKEND_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -94,9 +96,11 @@ export function createPool(connectionString: string, max: number, opts: PoolOpti
     connectionString: sanitizedUrl,
     ...(ssl ? { ssl } : {}),
     max,
+    min: opts.min ?? 0,
     idleTimeoutMillis: opts.idleTimeoutMillis ?? 30_000,
     connectionTimeoutMillis: 15_000,
     keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
     application_name: 'son-tung-portal',
     // Đặt múi giờ phiên ngay lúc kết nối (không tốn thêm 1 câu lệnh)
     options: '-c TimeZone=Asia/Ho_Chi_Minh',

@@ -5,13 +5,14 @@
 >
 > 🌐 = không cần đăng nhập · 🔒 = cần header `Authorization: Bearer <token>`
 
-Tổng cộng **98 API**. Tất cả có tiền tố `/api`.
+Tổng cộng **105 API**. Tất cả có tiền tố `/api`.
 
 ## Auth — Đăng nhập, phiên, cài đặt
 
 | Method | Đường dẫn | | Chức năng |
 |---|---|---|---|
 | `POST` | `/api/auth/login` | 🌐 | Đăng nhập bằng mã nhân viên + mật khẩu |
+| `POST` | `/api/auth/forgot-password` | 🌐 | Gửi yêu cầu đặt lại mật khẩu tới Quản trị / Nhân sự (khi nhân viên quên mật khẩu) |
 | `POST` | `/api/auth/quick-login` | 🌐 | [TEST] Đăng nhập 1 chạm theo mã nhân viên (không cần mật khẩu) |
 | `POST` | `/api/auth/logout` | 🔒 | Đăng xuất (hủy phiên hiện tại) |
 | `GET` | `/api/auth/me` | 🔒 | Thông tin người đang đăng nhập + quyền (kèm nhãn tiếng Việt) |
@@ -75,6 +76,10 @@ Tổng cộng **98 API**. Tất cả có tiền tố `/api`.
 | `POST` | `/api/admin/assignments` | 🔒 | Thêm phân công (nhân viên ↔ vị trí ↔ chức vụ) |
 | `PATCH` | `/api/admin/employees/:code/primary-assignment/:assignmentId` | 🔒 | Đặt 1 phân công làm vị trí chính |
 | `DELETE` | `/api/admin/assignments/:id` | 🔒 | Gỡ phân công (chặn nếu nhân viên chỉ còn 1 phân công) |
+| `GET` | `/api/admin/factories` | 🔒 | Danh sách nhà máy kèm số vị trí / số nhân sự |
+| `POST` | `/api/admin/factories` | 🔒 | Thêm nhà máy |
+| `PUT` | `/api/admin/factories/:id` | 🔒 | Sửa nhà máy (Tạm ngưng bằng isActive=false) |
+| `DELETE` | `/api/admin/factories/:id` | 🔒 | Xóa nhà máy (chỉ khi không còn vị trí nào) |
 | `GET` | `/api/admin/positions` | 🔒 | Danh sách vị trí kèm số lượng & danh sách thành viên |
 | `POST` | `/api/admin/positions` | 🔒 | Thêm vị trí công việc |
 | `PUT` | `/api/admin/positions/:id` | 🔒 | Sửa vị trí (có thể Tạm ngưng bằng isActive=false) |
@@ -100,6 +105,7 @@ Tổng cộng **98 API**. Tất cả có tiền tố `/api`.
 
 | Method | Đường dẫn | | Chức năng |
 |---|---|---|---|
+| `GET` | `/api/notifications/unread-count` | 🔒 | Đếm nhanh số thông báo chưa đọc của bản thân (dùng cho polling nền) |
 | `GET` | `/api/notifications/my` | 🔒 | Danh sách thông báo của bản thân (In-app) kèm số chưa đọc |
 | `POST` | `/api/notifications/my/:id/read` | 🔒 | Đánh dấu 1 thông báo đã đọc |
 | `POST` | `/api/notifications/my/read-all` | 🔒 | Đánh dấu tất cả thông báo là đã đọc |
@@ -126,6 +132,7 @@ Tổng cộng **98 API**. Tất cả có tiền tố `/api`.
 | `DELETE` | `/api/production/orders/:id` | 🔒 | Xóa đơn hàng (chặn nếu đã có sản lượng đã duyệt) |
 | `GET` | `/api/production/logs` | 🔒 | Danh sách phiếu sản lượng (công nhân xem của mình; Tổ trưởng/Quản lý xem tất cả) |
 | `POST` | `/api/production/logs` | 🔒 | Công nhân tự ghi nhận sản lượng công đoạn (trạng thái chờ duyệt + chặn vượt số lượng đơn hàng) |
+| `POST` | `/api/production/logs/by-operation` | 🔒 | Công nhân chọn đơn hàng → Nhóm công đoạn → Công đoạn rồi nhập số lượng (bản demo, chờ duyệt) |
 | `PUT` | `/api/production/logs/:id` | 🔒 | Công nhân sửa phiếu sản lượng của mình khi còn Chờ duyệt |
 | `DELETE` | `/api/production/logs/:id` | 🔒 | Xóa phiếu sản lượng (khi còn chờ duyệt) |
 | `POST` | `/api/production/logs/:id/review` | 🔒 | Tổ trưởng / Quản lý duyệt hoặc từ chối 1 phiếu sản lượng công nhân gửi |

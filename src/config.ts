@@ -13,6 +13,25 @@ function int(name: string, fallback: number): number {
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : fallback;
 }
 
+export type ForcePasswordChangePolicy = boolean | 'admin_only';
+
+function forcePasswordPolicy(name: string, fallback: ForcePasswordChangePolicy): ForcePasswordChangePolicy {
+  const v = (process.env[name] ?? '').trim().toLowerCase();
+  if (!v) return fallback;
+  if (v === 'admin_only' || v === 'admin') return 'admin_only';
+  if (['1', 'true', 'yes', 'on', 'all'].includes(v)) return true;
+  return false;
+}
+
+export function requiresPasswordChangeFor(
+  policy: ForcePasswordChangePolicy,
+  isAdmin: boolean,
+): boolean {
+  if (policy === true) return true;
+  if (policy === 'admin_only') return isAdmin;
+  return false;
+}
+
 const env = process.env.NODE_ENV ?? 'development';
 
 export const config = {
@@ -26,10 +45,10 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET ?? '',
   sessionDays: int('SESSION_DAYS', 180),
   /** Bật các API dành cho kiểm thử: quick-login, test-mode (bỏ khóa giờ), reset dữ liệu. TẮT khi chạy thật. */
-  allowTestMode: bool('ALLOW_TEST_MODE', env !== 'production'),
+  allowTestMode: bool('ALLOW_TEST_MODE', false),
   /** true = bắt buộc gửi authCode đúng mã công ty khi đăng nhập. */
   requireAuthCode: bool('REQUIRE_AUTH_CODE', false),
-  companyAuthCode: process.env.COMPANY_AUTH_CODE ?? 'CerieVN',
+  companyAuthCode: (process.env.COMPANY_AUTH_CODE ?? '').trim(),
   /** 'flexible' (mặc định, giống app demo): người có quyền duyệt được duyệt cấp bất kỳ chưa duyệt.
    *  'strict': chỉ đúng người được chỉ định của cấp đó (hoặc admin:hr) và phải duyệt theo thứ tự 1 → 2 → 3. */
   otApprovalMode: (process.env.OT_APPROVAL_MODE === 'strict' ? 'strict' : 'flexible') as 'strict' | 'flexible',
@@ -42,8 +61,8 @@ export const config = {
   loginMaxFailed: int('LOGIN_MAX_FAILED', 5),
   /** Số phút khóa tạm sau khi sai mật khẩu quá số lần trên. */
   loginLockMinutes: int('LOGIN_LOCK_MINUTES', 5),
-  /** true = nhân viên mới / vừa được đặt lại mật khẩu phải đổi mật khẩu ở lần đăng nhập đầu. */
-  forcePasswordChange: bool('FORCE_PASSWORD_CHANGE', true),
+  /** 'admin_only' (mặc định): chỉ bắt đổi mật khẩu lần đầu/khi reset với Admin; 'true': mọi tài khoản; 'false': tắt. */
+  forcePasswordChange: forcePasswordPolicy('FORCE_PASSWORD_CHANGE', 'admin_only'),
   webConcurrency: int('WEB_CONCURRENCY', 1),
   logLevel: process.env.LOG_LEVEL ?? (env === 'production' ? 'info' : 'warn'),
 };

@@ -196,10 +196,16 @@ export async function sendNotification(input: SendNotificationInput): Promise<Se
     pushTokens = tokenRows.map((r) => r.expo_push_token).filter((t) => EXPO_PUSH_TOKEN_RE.test(t));
   }
 
-  const pushDispatched = await dispatchExpoPush(pushTokens, input.title.trim(), input.body.trim(), {
-    announcementId: annId,
-    category,
-  });
+  const shouldDispatchPush = pushTokens.length > 0 && process.env.NODE_ENV !== 'test';
+  if (shouldDispatchPush) {
+    const payloadTitle = input.title.trim();
+    const payloadBody = input.body.trim();
+    const payloadData = { announcementId: annId, category };
+    // Đẩy Expo Push bất đồng bộ sau khi giao dịch CSDL hoàn tất để không làm treo nút bấm
+    setImmediate(() => {
+      void dispatchExpoPush(pushTokens, payloadTitle, payloadBody, payloadData).catch(() => {});
+    });
+  }
 
   await audit(input.q, input.senderCode, 'notification.send', annId, {
     category,
@@ -213,7 +219,7 @@ export async function sendNotification(input: SendNotificationInput): Promise<Se
     announcementId: annId,
     recipientCount: recipients.length,
     pushTokenCount: pushTokens.length,
-    pushDispatched,
+    pushDispatched: shouldDispatchPush,
   };
 }
 

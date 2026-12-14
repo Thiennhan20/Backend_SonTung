@@ -23,6 +23,21 @@ export async function notificationRoutes(fastify: FastifyInstance) {
   const { pool } = app.deps;
 
   // ---------------- Hộp thư thông báo cá nhân & Push Token ----------------
+  app.get('/notifications/unread-count', {
+    onRequest: [app.authenticate],
+    schema: {
+      tags,
+      summary: 'Đếm nhanh số thông báo chưa đọc của bản thân (dùng cho polling nền)',
+      security: auth,
+    },
+  }, async (req) => {
+    const { rows } = await pool.query(
+      'SELECT count(*) AS n FROM announcement_recipients WHERE employee_code = $1 AND NOT is_read',
+      [req.auth.employeeCode],
+    );
+    return { ok: true, unreadCount: Number(rows[0]?.n ?? 0) };
+  });
+
   app.get('/notifications/my', {
     onRequest: [app.authenticate],
     schema: {

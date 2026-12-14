@@ -8,6 +8,7 @@ import { randomInt } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { requiresPasswordChangeFor } from '../config.js';
 import { tx, type Queryable } from '../db.js';
 import { conflict, notFound, unprocessable } from '../lib/errors.js';
 import { hashSecret } from '../lib/password.js';
@@ -15,7 +16,7 @@ import { permissionLabel, sortPermissions, type PermissionKey } from '../lib/rba
 import { vnDateIso } from '../lib/time.js';
 import { DEFAULT_PASSWORD, DEFAULT_PIN } from '../seed/data.js';
 import {
-  assignmentsAtPosition, assignmentsOf, audit, EMPLOYEE_COLUMNS, employeeProfile, publicEmployee, syncPrimary,
+  assignmentsAtPosition, assignmentsOf, audit, EMPLOYEE_COLUMNS, employeeProfile, publicEmployee, syncPrimary, syncPrimaryMany,
   type AssignmentView,
 } from '../services/org.js';
 import {
@@ -284,28 +285,58 @@ export async function adminRoutes(fastify: FastifyInstance) {
       if ((await c.query('SELECT 1 FROM employees WHERE card_uid = $1', [cardUid])).rowCount) {
         throw conflict('CARD_UID_EXISTS', `Mã thẻ ${cardUid} đã được cấp cho người khác.`);
       }
+      const posIds = [...new Set(b.initialAssignments.map((a) => a.positionId))];
+      const titleIds = [...new Set(b.initialAssignments.map((a) => a.titleId))];
+      const [foundPosRows, foundTitleRows] = await Promise.all([
+        c.query('SELECT id FROM work_positions WHERE id = ANY($1)', [posIds]).then((r) => r.rows),
+        c.query('SELECT id FROM job_titles WHERE id = ANY($1)', [titleIds]).then((r) => r.rows),
+      ]);
+      const foundPosSet = new Set(foundPosRows.map((r) => r.id));
+      const foundTitleSet = new Set(foundTitleRows.map((r) => r.id));
       const pairs = new Set<string>();
       for (const a of b.initialAssignments) {
-        await ensureExists(c, 'work_positions', 'id', a.positionId, 'POSITION_NOT_FOUND', `Không tìm thấy vị trí ${a.positionId}.`);
-        await ensureExists(c, 'job_titles', 'id', a.titleId, 'TITLE_NOT_FOUND', `Không tìm thấy chức vụ ${a.titleId}.`);
+        if (!foundPosSet.has(a.positionId)) throw notFound('POSITION_NOT_FOUND', `Không tìm thấy vị trí ${a.positionId}.`);
+        if (!foundTitleSet.has(a.titleId)) throw notFound('TITLE_NOT_FOUND', `Không tìm thấy chức vụ ${a.titleId}.`);
         const k = `${a.positionId}|${a.titleId}`;
         if (pairs.has(k)) throw conflict('ASSIGNMENT_EXISTS', 'Danh sách phân công bị trùng (cùng vị trí + chức vụ).');
         pairs.add(k);
       }
+      const isAdminNew = Boolean(
+        (
+          await c.query(
+            `SELECT 1 FROM job_titles t
+              WHERE t.id = ANY($1)
+                AND (t.base_role = 'admin' OR EXISTS (
+                  SELECT 1 FROM job_title_permissions jtp
+                   WHERE jtp.title_id = t.id AND jtp.permission_key = 'admin:hr'
+                ))
+              LIMIT 1`,
+            [titleIds],
+          )
+        ).rowCount,
+      );
+      const mustChange = requiresPasswordChangeFor(cfg.forcePasswordChange, isAdminNew);
       await c.query(
         `INSERT INTO employees(id, code, card_uid, name, gender, status, phone, email, date_of_birth, join_date, pin_hash, password_hash, default_shift, must_change_password, base_salary, allowance, ot_hourly_rate)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
         [`emp-${b.code.toLowerCase()}`, b.code, cardUid, b.name, b.gender, b.status, b.phone, b.email.toLowerCase(),
-          b.dateOfBirth || null, b.joinDate || null, pinHash, passwordHash, b.defaultShift, cfg.forcePasswordChange,
+          b.dateOfBirth || null, b.joinDate || null, pinHash, passwordHash, b.defaultShift, mustChange,
           b.baseSalary, b.allowance, b.otHourlyRate],
       );
       const today = vnDateIso(clock());
-      for (const [i, a] of b.initialAssignments.entries()) {
-        await c.query(
-          'INSERT INTO employee_assignments(id, employee_code, position_id, title_id, is_primary, assigned_at) VALUES ($1,$2,$3,$4,$5,$6)',
-          [newId('asg'), b.code, a.positionId, a.titleId, i === 0, today],
-        );
-      }
+      await c.query(
+        `INSERT INTO employee_assignments(id, employee_code, position_id, title_id, is_primary, assigned_at)
+         SELECT u.id, $1, u.pos_id, u.title_id, u.is_primary, $2::date
+           FROM unnest($3::text[], $4::text[], $5::text[], $6::boolean[]) AS u(id, pos_id, title_id, is_primary)`,
+        [
+          b.code,
+          today,
+          b.initialAssignments.map(() => newId('asg')),
+          b.initialAssignments.map((a) => a.positionId),
+          b.initialAssignments.map((a) => a.titleId),
+          b.initialAssignments.map((_, i) => i === 0),
+        ],
+      );
       await syncPrimary(c, b.code);
       await audit(c, req.auth.employeeCode, 'employee.create', b.code, { name: b.name });
       return (await employeeProfile(c, b.code))!;
@@ -374,15 +405,21 @@ export async function adminRoutes(fastify: FastifyInstance) {
     schema: { tags, summary: 'Đặt lại mật khẩu về mặc định 123456 (khi nhân viên quên)', security: auth, params: z.object({ code: Code }) },
   }, async (req) => {
     const code = req.params.code;
-    await ensureExists(pool, 'employees', 'code', code, 'EMPLOYEE_NOT_FOUND', `Không tìm thấy nhân viên ${code}.`);
+    const prof = await employeeProfile(pool, code);
+    if (!prof) throw notFound('EMPLOYEE_NOT_FOUND', `Không tìm thấy nhân viên ${code}.`);
+    const isAdminTarget =
+      prof.effectiveRole === 'admin' ||
+      prof.permissions.includes('admin:hr') ||
+      prof.employee.role === 'admin';
+    const mustChange = requiresPasswordChangeFor(cfg.forcePasswordChange, isAdminTarget);
     // Đặt lại mật khẩu cũng mở khóa tạm (nếu đang bị khóa vì sai nhiều lần)
     await pool.query(
       `UPDATE employees SET password_hash = $2, must_change_password = $3, failed_login_count = 0, locked_until = NULL,
          updated_at = now() WHERE code = $1`,
-      [code, await hashSecret(DEFAULT_PASSWORD), cfg.forcePasswordChange]);
+      [code, await hashSecret(DEFAULT_PASSWORD), mustChange]);
     await pool.query('UPDATE sessions SET revoked_at = now() WHERE employee_code = $1 AND revoked_at IS NULL', [code]);
     await audit(pool, req.auth.employeeCode, 'employee.reset_password', code);
-    return { ok: true, message: `Đã đặt lại mật khẩu của ${code} về ${DEFAULT_PASSWORD}. Nhân viên cần đăng nhập lại${cfg.forcePasswordChange ? ' và đổi mật khẩu mới' : ''}.` };
+    return { ok: true, message: `Đã đặt lại mật khẩu của ${code} về ${DEFAULT_PASSWORD}. Nhân viên cần đăng nhập lại${mustChange ? ' và đổi mật khẩu mới' : ''}.` };
   });
 
   app.delete('/admin/employees/:code', {
@@ -478,16 +515,14 @@ export async function adminRoutes(fastify: FastifyInstance) {
       const grantList = [...new Set(b.grants)].filter((k) => !revokeSet.has(k));
       const revokeList = [...revokeSet];
       await c.query('DELETE FROM employee_permission_overrides WHERE employee_code = $1', [code]);
-      for (const k of grantList) {
+      const allPerms = [...grantList, ...revokeList];
+      const allModes = [...grantList.map(() => 'grant'), ...revokeList.map(() => 'revoke')];
+      if (allPerms.length > 0) {
         await c.query(
-          `INSERT INTO employee_permission_overrides(employee_code, permission_key, mode, updated_by) VALUES ($1,$2,'grant',$3)`,
-          [code, k, req.auth.employeeCode],
-        );
-      }
-      for (const k of revokeList) {
-        await c.query(
-          `INSERT INTO employee_permission_overrides(employee_code, permission_key, mode, updated_by) VALUES ($1,$2,'revoke',$3)`,
-          [code, k, req.auth.employeeCode],
+          `INSERT INTO employee_permission_overrides(employee_code, permission_key, mode, updated_by)
+           SELECT $1, u.perm, u.mode, $4
+             FROM unnest($2::text[], $3::text[]) AS u(perm, mode)`,
+          [code, allPerms, allModes, req.auth.employeeCode],
         );
       }
       await audit(c, req.auth.employeeCode, 'employee.set_permissions', code, {
@@ -658,16 +693,32 @@ export async function adminRoutes(fastify: FastifyInstance) {
       const missing = codes.filter((x) => !empMap.has(x));
       if (missing.length) throw unprocessable('EMPLOYEE_NOT_FOUND', `Không tìm thấy nhân viên: ${missing.join(', ')}.`);
 
-      // Chặn luân chuyển tới đúng nơi người đó đang làm (tránh ghi lịch sử / gửi thông báo vô nghĩa)
+      // Nạp sẵn toàn bộ phân công + vị trí + nhà máy + chức vụ của nhóm nhân sự (1 truy vấn thay vì N truy vấn)
       const curRows = (
         await c.query(
-          `SELECT a.employee_code, a.position_id, a.title_id, a.is_primary
-             FROM employee_assignments a WHERE a.employee_code = ANY($1)`,
+          `SELECT a.id, a.employee_code, a.position_id, a.title_id, a.is_primary,
+                  p.name AS p_name, p.department AS p_dept, t.name AS t_name, COALESCE(f.name, '') AS f_name
+             FROM employee_assignments a
+             JOIN work_positions p ON p.id = a.position_id
+             LEFT JOIN factories f ON f.id = p.factory_id
+             JOIN job_titles t ON t.id = a.title_id
+            WHERE a.employee_code = ANY($1)
+            ORDER BY a.employee_code, a.is_primary DESC, a.assigned_at, a.id`,
           [codes],
         )
       ).rows;
+      const asgByEmp = new Map<string, any[]>();
+      for (const row of curRows) {
+        let list = asgByEmp.get(row.employee_code);
+        if (!list) {
+          list = [];
+          asgByEmp.set(row.employee_code, list);
+        }
+        list.push(row);
+      }
+
       const samePlace = codes.filter((code) => {
-        const mine = curRows.filter((a) => a.employee_code === code);
+        const mine = asgByEmp.get(code) ?? [];
         const primary = mine.find((a) => a.is_primary) ?? mine[0];
         const titleId = b.toTitleId ?? primary?.title_id ?? 'title-worker';
         if (b.transferType === 'transfer') {
@@ -683,26 +734,31 @@ export async function adminRoutes(fastify: FastifyInstance) {
         );
       }
 
-      const createdTransfers: any[] = [];
+      const clearPrimaryCodes: string[] = [];
+      const promoteTargetIds: string[] = [];
+      const deleteAsgIds: string[] = [];
+      const updatePrimaryRows: { id: string; posId: string; titleId: string }[] = [];
+      const insertAsgRows: { id: string; code: string; posId: string; titleId: string; isPrimary: boolean }[] = [];
+      const transferRecords: {
+        id: string;
+        code: string;
+        empName: string;
+        fromDept: string;
+        fromPosId: string | null;
+        fromPosName: string;
+        fromTitleId: string | null;
+        fromTitleName: string;
+        toTitleId: string;
+        toTitleName: string;
+        fromFactory: string;
+      }[] = [];
+
       for (const code of codes) {
         const emp = empMap.get(code)!;
-        const asgRows = (
-          await c.query(
-            `SELECT a.id, a.position_id, a.title_id, a.is_primary, p.name AS p_name, p.department AS p_dept, t.name AS t_name,
-                    COALESCE(f.name, '') AS f_name
-               FROM employee_assignments a
-               JOIN work_positions p ON p.id = a.position_id
-               LEFT JOIN factories f ON f.id = p.factory_id
-               JOIN job_titles t ON t.id = a.title_id
-              WHERE a.employee_code = $1
-              ORDER BY a.is_primary DESC, a.assigned_at, a.id`,
-            [code],
-          )
-        ).rows;
+        const asgRows = asgByEmp.get(code) ?? [];
         const primary = asgRows[0];
         const targetTitleId = b.toTitleId ?? primary?.title_id ?? 'title-worker';
         const targetTitleName = titleNameMap.get(targetTitleId) ?? 'Công nhân / Nhân viên';
-
         const existingTarget = asgRows.find(
           (a) => a.position_id === targetPos!.id && a.title_id === targetTitleId,
         );
@@ -710,102 +766,170 @@ export async function adminRoutes(fastify: FastifyInstance) {
         if (b.transferType === 'transfer') {
           if (existingTarget) {
             if (!existingTarget.is_primary) {
-              await c.query('UPDATE employee_assignments SET is_primary = false WHERE employee_code = $1', [code]);
-              await c.query('UPDATE employee_assignments SET is_primary = true, assigned_at = $2 WHERE id = $1', [
-                existingTarget.id,
-                effectiveDate,
-              ]);
+              clearPrimaryCodes.push(code);
+              promoteTargetIds.push(existingTarget.id);
             }
             if (primary && primary.id !== existingTarget.id) {
-              await c.query('DELETE FROM employee_assignments WHERE id = $1', [primary.id]);
+              deleteAsgIds.push(primary.id);
             }
           } else if (primary) {
-            await c.query(
-              `UPDATE employee_assignments
-                  SET position_id = $2, title_id = $3, is_primary = true, assigned_at = $4
-                WHERE id = $1`,
-              [primary.id, targetPos!.id, targetTitleId, effectiveDate],
-            );
+            updatePrimaryRows.push({ id: primary.id, posId: targetPos!.id, titleId: targetTitleId });
           } else {
-            await c.query(
-              `INSERT INTO employee_assignments(id, employee_code, position_id, title_id, is_primary, assigned_at)
-               VALUES ($1,$2,$3,$4,true,$5)`,
-              [newId('asg'), code, targetPos!.id, targetTitleId, effectiveDate],
-            );
+            insertAsgRows.push({
+              id: newId('asg'),
+              code,
+              posId: targetPos!.id,
+              titleId: targetTitleId,
+              isPrimary: true,
+            });
           }
         } else {
           // Tăng cường / kiêm nhiệm: giữ vị trí cũ
           if (existingTarget) {
             if (b.makePrimary && !existingTarget.is_primary) {
-              await c.query('UPDATE employee_assignments SET is_primary = false WHERE employee_code = $1', [code]);
-              await c.query('UPDATE employee_assignments SET is_primary = true WHERE id = $1', [existingTarget.id]);
+              clearPrimaryCodes.push(code);
+              promoteTargetIds.push(existingTarget.id);
             }
           } else {
             const setAsPrimary = b.makePrimary || asgRows.length === 0;
             if (setAsPrimary && asgRows.length > 0) {
-              await c.query('UPDATE employee_assignments SET is_primary = false WHERE employee_code = $1', [code]);
+              clearPrimaryCodes.push(code);
             }
-            await c.query(
-              `INSERT INTO employee_assignments(id, employee_code, position_id, title_id, is_primary, assigned_at)
-               VALUES ($1,$2,$3,$4,$5,$6)`,
-              [newId('asg'), code, targetPos!.id, targetTitleId, setAsPrimary, effectiveDate],
-            );
+            insertAsgRows.push({
+              id: newId('asg'),
+              code,
+              posId: targetPos!.id,
+              titleId: targetTitleId,
+              isPrimary: setAsPrimary,
+            });
           }
         }
 
-        await syncPrimary(c, code);
-
-        const transferId = newId('trf');
-        const trRow = (
-          await c.query(
-            `INSERT INTO employee_transfers(
-               id, employee_code, employee_name, transfer_type,
-               from_department, from_position_id, from_position_name, from_title_id, from_title_name,
-               to_department, to_position_id, to_position_name, to_title_id, to_title_name,
-               effective_date, reason, created_by_code, created_by_name, from_factory, to_factory
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
-             RETURNING *`,
-            [
-              transferId,
-              code,
-              emp.name,
-              b.transferType,
-              primary?.p_dept ?? emp.department ?? '',
-              primary?.position_id ?? null,
-              primary?.p_name ?? emp.team ?? '',
-              primary?.title_id ?? null,
-              primary?.t_name ?? emp.title ?? '',
-              targetPos!.department,
-              targetPos!.id,
-              targetPos!.name,
-              targetTitleId,
-              targetTitleName,
-              effectiveDate,
-              b.reason,
-              req.auth.employeeCode,
-              req.auth.employeeName,
-              primary?.f_name ?? '',
-              targetPos!.factory_name ?? '',
-            ],
-          )
-        ).rows[0];
-        createdTransfers.push({
-          id: trRow.id,
-          employeeCode: trRow.employee_code,
-          employeeName: trRow.employee_name,
-          transferType: trRow.transfer_type,
-          fromFactory: trRow.from_factory,
-          toFactory: trRow.to_factory,
-          fromDepartment: trRow.from_department,
-          fromPositionName: trRow.from_position_name,
-          toDepartment: trRow.to_department,
-          toPositionId: trRow.to_position_id,
-          toPositionName: trRow.to_position_name,
-          toTitleName: trRow.to_title_name,
-          effectiveDate: trRow.effective_date,
-          reason: trRow.reason,
+        transferRecords.push({
+          id: newId('trf'),
+          code,
+          empName: emp.name,
+          fromDept: primary?.p_dept ?? emp.department ?? '',
+          fromPosId: primary?.position_id ?? null,
+          fromPosName: primary?.p_name ?? emp.team ?? '',
+          fromTitleId: primary?.title_id ?? null,
+          fromTitleName: primary?.t_name ?? emp.title ?? '',
+          toTitleId: targetTitleId,
+          toTitleName: targetTitleName,
+          fromFactory: primary?.f_name ?? '',
         });
       }
+
+      if (clearPrimaryCodes.length > 0) {
+        await c.query('UPDATE employee_assignments SET is_primary = false WHERE employee_code = ANY($1)', [
+          clearPrimaryCodes,
+        ]);
+      }
+      if (promoteTargetIds.length > 0) {
+        await c.query('UPDATE employee_assignments SET is_primary = true, assigned_at = $2::date WHERE id = ANY($1)', [
+          promoteTargetIds,
+          effectiveDate,
+        ]);
+      }
+      if (deleteAsgIds.length > 0) {
+        await c.query('DELETE FROM employee_assignments WHERE id = ANY($1)', [deleteAsgIds]);
+      }
+      if (updatePrimaryRows.length > 0) {
+        await c.query(
+          `UPDATE employee_assignments AS a
+              SET position_id = u.pos_id, title_id = u.title_id, is_primary = true, assigned_at = $4::date
+             FROM unnest($1::text[], $2::text[], $3::text[]) AS u(id, pos_id, title_id)
+            WHERE a.id = u.id`,
+          [
+            updatePrimaryRows.map((x) => x.id),
+            updatePrimaryRows.map((x) => x.posId),
+            updatePrimaryRows.map((x) => x.titleId),
+            effectiveDate,
+          ],
+        );
+      }
+      if (insertAsgRows.length > 0) {
+        await c.query(
+          `INSERT INTO employee_assignments(id, employee_code, position_id, title_id, is_primary, assigned_at)
+           SELECT u.id, u.code, u.pos_id, u.title_id, u.is_primary, $6::date
+             FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::boolean[])
+               AS u(id, code, pos_id, title_id, is_primary)`,
+          [
+            insertAsgRows.map((x) => x.id),
+            insertAsgRows.map((x) => x.code),
+            insertAsgRows.map((x) => x.posId),
+            insertAsgRows.map((x) => x.titleId),
+            insertAsgRows.map((x) => x.isPrimary),
+            effectiveDate,
+          ],
+        );
+      }
+
+      await syncPrimaryMany(c, codes);
+
+      const trRows = (
+        await c.query(
+          `INSERT INTO employee_transfers(
+             id, employee_code, employee_name, transfer_type,
+             from_department, from_position_id, from_position_name, from_title_id, from_title_name,
+             to_department, to_position_id, to_position_name, to_title_id, to_title_name,
+             effective_date, reason, created_by_code, created_by_name, from_factory, to_factory
+           )
+           SELECT u.id, u.code, u.emp_name, $1,
+                  u.from_dept, u.from_pos_id, u.from_pos_name, u.from_title_id, u.from_title_name,
+                  $2, $3, $4, u.to_title_id, u.to_title_name,
+                  $5::date, $6, $7, $8, u.from_factory, $9
+             FROM unnest(
+               $10::text[], $11::text[], $12::text[],
+               $13::text[], $14::text[], $15::text[], $16::text[], $17::text[],
+               $18::text[], $19::text[], $20::text[]
+             ) AS u(
+               id, code, emp_name,
+               from_dept, from_pos_id, from_pos_name, from_title_id, from_title_name,
+               to_title_id, to_title_name, from_factory
+             )
+           RETURNING *`,
+          [
+            b.transferType,
+            targetPos!.department,
+            targetPos!.id,
+            targetPos!.name,
+            effectiveDate,
+            b.reason,
+            req.auth.employeeCode,
+            req.auth.employeeName,
+            targetPos!.factory_name ?? '',
+            transferRecords.map((x) => x.id),
+            transferRecords.map((x) => x.code),
+            transferRecords.map((x) => x.empName),
+            transferRecords.map((x) => x.fromDept),
+            transferRecords.map((x) => x.fromPosId),
+            transferRecords.map((x) => x.fromPosName),
+            transferRecords.map((x) => x.fromTitleId),
+            transferRecords.map((x) => x.fromTitleName),
+            transferRecords.map((x) => x.toTitleId),
+            transferRecords.map((x) => x.toTitleName),
+            transferRecords.map((x) => x.fromFactory),
+          ],
+        )
+      ).rows;
+
+      const createdTransfers = trRows.map((trRow) => ({
+        id: trRow.id,
+        employeeCode: trRow.employee_code,
+        employeeName: trRow.employee_name,
+        transferType: trRow.transfer_type,
+        fromFactory: trRow.from_factory,
+        toFactory: trRow.to_factory,
+        fromDepartment: trRow.from_department,
+        fromPositionName: trRow.from_position_name,
+        toDepartment: trRow.to_department,
+        toPositionId: trRow.to_position_id,
+        toPositionName: trRow.to_position_name,
+        toTitleName: trRow.to_title_name,
+        effectiveDate: trRow.effective_date,
+        reason: trRow.reason,
+      }));
 
       if (b.notifyEmployees) {
         await sendNotification({
@@ -1038,8 +1162,10 @@ export async function adminRoutes(fastify: FastifyInstance) {
       if (!updated) throw notFound('POSITION_NOT_FOUND', 'Không tìm thấy vị trí.');
       const r = (await c.query(`${POSITION_SELECT} WHERE p.id = $1`, [updated.id])).rows[0];
       // Đồng bộ lại bộ phận / tên tổ cho những người có vị trí chính tại đây
-      const codes = (await c.query('SELECT employee_code FROM employee_assignments WHERE position_id = $1 AND is_primary', [r.id])).rows;
-      for (const x of codes) await syncPrimary(c, x.employee_code);
+      const codes = (await c.query('SELECT employee_code FROM employee_assignments WHERE position_id = $1 AND is_primary', [r.id])).rows.map(
+        (x) => x.employee_code as string,
+      );
+      await syncPrimaryMany(c, codes);
       await audit(c, req.auth.employeeCode, 'position.update', r.id, { code: b.code });
       return { ok: true, position: mapPosition(r), message: `Đã cập nhật vị trí ${b.code}.` };
     });
@@ -1087,6 +1213,21 @@ export async function adminRoutes(fastify: FastifyInstance) {
       const today = vnDateIso(clock());
       const touched = new Set<string>();
 
+      const allRelatedCodes = [...new Set([...selected, ...currentCodes])];
+      const countRows = allRelatedCodes.length
+        ? (
+            await c.query(
+              'SELECT employee_code, count(*) AS n FROM employee_assignments WHERE employee_code = ANY($1) GROUP BY employee_code',
+              [allRelatedCodes],
+            )
+          ).rows
+        : [];
+      const countByCode = new Map<string, number>(countRows.map((r) => [r.employee_code, Number(r.n)]));
+
+      const toInsert: { id: string; code: string; isPrimary: boolean }[] = [];
+      const toUpdateTitleIds: string[] = [];
+      const toRemoveCodes: string[] = [];
+
       for (const code of selected) {
         if (currentCodes.has(code)) {
           if (b.updateExistingTitle) {
@@ -1094,33 +1235,57 @@ export async function adminRoutes(fastify: FastifyInstance) {
             const alreadyHasTarget = existingHere.some((a) => a.titleId === b.titleIdForNew);
             if (!alreadyHasTarget && existingHere.length > 0) {
               const targetAsg = existingHere.find((a) => a.isPrimary) ?? existingHere[0];
-              await c.query('UPDATE employee_assignments SET title_id = $2 WHERE id = $1', [targetAsg.id, b.titleIdForNew]);
+              toUpdateTitleIds.push(targetAsg.id);
               touched.add(code);
             }
           }
           continue;
         }
-        const has = Number((await c.query('SELECT count(*) AS n FROM employee_assignments WHERE employee_code = $1', [code])).rows[0].n);
-        await c.query(
-          'INSERT INTO employee_assignments(id, employee_code, position_id, title_id, is_primary, assigned_at) VALUES ($1,$2,$3,$4,$5,$6)',
-          [newId('asg'), code, positionId, b.titleIdForNew, has === 0, today],
-        );
+        const has = countByCode.get(code) ?? 0;
+        toInsert.push({ id: newId('asg'), code, isPrimary: has === 0 });
         added.push(code);
         touched.add(code);
       }
       for (const code of currentCodes) {
         if (selected.has(code)) continue;
-        const total = Number((await c.query('SELECT count(*) AS n FROM employee_assignments WHERE employee_code = $1', [code])).rows[0].n);
+        const total = countByCode.get(code) ?? 0;
         const here = current.filter((a) => a.employeeCode === code).length;
         if (total - here < 1) {
           kept.push({ code, reason: 'Đây là vị trí duy nhất của nhân viên nên được giữ lại.' });
           continue;
         }
-        await c.query('DELETE FROM employee_assignments WHERE employee_code = $1 AND position_id = $2', [code, positionId]);
+        toRemoveCodes.push(code);
         removed.push(code);
         touched.add(code);
       }
-      for (const code of touched) await syncPrimary(c, code);
+      if (toUpdateTitleIds.length > 0) {
+        await c.query('UPDATE employee_assignments SET title_id = $2 WHERE id = ANY($1)', [
+          toUpdateTitleIds,
+          b.titleIdForNew,
+        ]);
+      }
+      if (toInsert.length > 0) {
+        await c.query(
+          `INSERT INTO employee_assignments(id, employee_code, position_id, title_id, is_primary, assigned_at)
+           SELECT u.id, u.code, $1, $2, u.is_primary, $3::date
+             FROM unnest($4::text[], $5::text[], $6::boolean[]) AS u(id, code, is_primary)`,
+          [
+            positionId,
+            b.titleIdForNew,
+            today,
+            toInsert.map((x) => x.id),
+            toInsert.map((x) => x.code),
+            toInsert.map((x) => x.isPrimary),
+          ],
+        );
+      }
+      if (toRemoveCodes.length > 0) {
+        await c.query('DELETE FROM employee_assignments WHERE position_id = $1 AND employee_code = ANY($2)', [
+          positionId,
+          toRemoveCodes,
+        ]);
+      }
+      await syncPrimaryMany(c, [...touched]);
       await audit(c, req.auth.employeeCode, 'position.assign_members', positionId, { added, removed, kept: kept.map((k) => k.code) });
       const members = await assignmentsAtPosition(c, positionId);
       return {
@@ -1150,7 +1315,9 @@ export async function adminRoutes(fastify: FastifyInstance) {
       }
       await c.query('INSERT INTO job_titles(id, code, name, base_role, description) VALUES ($1,$2,$3,$4,$5)',
         [id, b.code, b.name, b.baseRole, b.description]);
-      for (const p of perms) await c.query('INSERT INTO job_title_permissions(title_id, permission_key) VALUES ($1,$2)', [id, p]);
+      if (perms.length > 0) {
+        await c.query('INSERT INTO job_title_permissions(title_id, permission_key) SELECT $1, unnest($2::text[])', [id, perms]);
+      }
       await audit(c, req.auth.employeeCode, 'title.create', id, { code: b.code, permissions: perms });
     });
     reply.status(201);
@@ -1173,8 +1340,10 @@ export async function adminRoutes(fastify: FastifyInstance) {
       }
       await c.query('UPDATE job_titles SET code = $2, name = $3, base_role = $4, description = $5 WHERE id = $1',
         [id, b.code, b.name, b.baseRole, b.description]);
-      const holders = (await c.query('SELECT DISTINCT employee_code FROM employee_assignments WHERE title_id = $1 AND is_primary', [id])).rows;
-      for (const h of holders) await syncPrimary(c, h.employee_code);
+      const holders = (await c.query('SELECT DISTINCT employee_code FROM employee_assignments WHERE title_id = $1 AND is_primary', [id])).rows.map(
+        (h) => h.employee_code as string,
+      );
+      await syncPrimaryMany(c, holders);
       await audit(c, req.auth.employeeCode, 'title.update', id, { from: cur.name, to: b.name });
       return { ok: true, jobTitle: await getTitle(c, id), message: `Đã cập nhật chức vụ ${b.name}.` };
     });

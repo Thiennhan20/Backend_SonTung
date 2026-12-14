@@ -10,7 +10,7 @@ Mỗi điểm ghi rõ backend **đã chọn làm gì**, **vì sao**, và **cách
 | 4 | Xóa/Tạm ngưng vị trí, sửa/xóa chức vụ, đổi chức vụ khi gán hàng loạt | Đã làm: `DELETE /api/admin/positions/:id` (chỉ khi không còn thành viên), Tạm ngưng = `PUT` với `isActive:false`; `PUT/DELETE /api/admin/job-titles/:id` (không xóa chức vụ gốc `isSystem` hoặc đang có người giữ); gán hàng loạt có thêm tùy chọn `updateExistingTitle:true` để đổi chức vụ người đã ở vị trí. | — |
 | 5 | Quản lý thực đơn & hạn 08:15 khi sửa phiếu | `PUT /api/admin/menus/:date` (quyền `meal:report` hoặc `admin:hr`), tự cập nhật tên món trong các đăng ký đã có. `PUT /api/ot/orders/:id` **kiểm tra lại hạn 08:15** (đổi ngày về quá khứ quá hạn → `422`). | — |
 | 6 | Kiểm tra PIN khi ký OT | Mặc định **`strict`**: PIN phải khớp PIN của **công nhân được ký** (kể cả khi tổ trưởng ký hộ — công nhân nhập PIN của mình trên máy tổ trưởng). PIN < 3 ký tự luôn bị từ chối (`PIN_INVALID`) như spec. | `PIN_CHECK=length` (chỉ cần ≥ 3 ký tự như app demo) |
-| 7 | `authCode` / `authPassword` / `gesAccount` | Mặc định **chỉ lưu vào phiên** (bảng `sessions`), không bắt buộc. Bật kiểm tra thì `authCode` phải đúng mã công ty. | `REQUIRE_AUTH_CODE=true`, `COMPANY_AUTH_CODE=CerieVN` |
+| 7 | `authCode` / `authPassword` / `gesAccount` | Mặc định **chỉ lưu vào phiên** (bảng `sessions`), không bắt buộc. Bật kiểm tra thì `authCode` phải đúng mã công ty. | `REQUIRE_AUTH_CODE=true`, `COMPANY_AUTH_CODE=<ma-cong-ty>` |
 
 ## Bổ sung từ tài liệu Word & PDF của công ty
 

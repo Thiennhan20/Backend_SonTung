@@ -11,12 +11,17 @@ import { createPool, isRemoteDbUrl, warmPool } from './db.js';
 import { migrate } from './seed/migrate.js';
 
 async function startWorker() {
-  // DB local: giữ kết nối mãi & warmPool; DB cloud: đóng kết nối rảnh sau 30s tránh timeout NAT/giới hạn connection
+  // DB local: giữ kết nối mãi & warmPool; DB cloud: giữ ấm 2–3 kết nối trong 5 phút tránh đơ TLS mỗi 30s
   const remoteDb = isRemoteDbUrl(config.databaseUrl);
   const pool = createPool(config.databaseUrl, config.dbPoolMax, {
-    idleTimeoutMillis: remoteDb ? 30_000 : 0,
+    idleTimeoutMillis: remoteDb ? 300_000 : 0,
+    min: remoteDb ? Math.min(2, config.dbPoolMax) : 0,
   });
-  if (!remoteDb) {
+  if (remoteDb) {
+    void warmPool(pool, Math.min(3, config.dbPoolMax)).catch((err) =>
+      console.warn('[pg] Warm pool bỏ qua:', err?.message ?? err),
+    );
+  } else {
     await warmPool(pool, config.dbPoolMax);
   }
   const app = await buildApp({ pool });

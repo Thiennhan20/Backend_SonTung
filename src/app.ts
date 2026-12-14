@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import compress from '@fastify/compress';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
 import multipart from '@fastify/multipart';
@@ -9,7 +10,7 @@ import {
   hasZodFastifySchemaValidationErrors, jsonSchemaTransform, serializerCompiler, validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
-import { config as defaultConfig, type AppConfig } from './config.js';
+import { config as defaultConfig, requiresPasswordChangeFor, type AppConfig } from './config.js';
 import { createPool, type Db } from './db.js';
 import { AppError, forbidden, unauthorized } from './lib/errors.js';
 import { permissionLabel, type PermissionKey } from './lib/rbac.js';
@@ -76,6 +77,11 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     exposedHeaders: ['Content-Disposition'],
   });
+  await app.register(compress, {
+    global: true,
+    threshold: 1024,
+    encodings: ['br', 'gzip', 'deflate'],
+  });
   await app.register(jwt, { secret: cfg.jwtSecret });
   await app.register(multipart, {
     limits: {
@@ -124,7 +130,12 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
     const user = payload.sid ? await loadAuth(pool, payload.sid, clock()) : null;
     if (!user) throw unauthorized('SESSION_EXPIRED', 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.');
     // Mật khẩu mới cấp / vừa đặt lại: chỉ cho xem hồ sơ, đổi mật khẩu, đăng xuất
-    if (cfg.forcePasswordChange && user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED.has(req.routeOptions.url ?? '')) {
+    const isAdmin = user.effectiveRole === 'admin' || user.permissions.has('admin:hr');
+    if (
+      requiresPasswordChangeFor(cfg.forcePasswordChange, isAdmin) &&
+      user.mustChangePassword &&
+      !PASSWORD_CHANGE_ALLOWED.has(req.routeOptions.url ?? '')
+    ) {
       throw forbidden('PASSWORD_CHANGE_REQUIRED', 'Bạn cần đổi mật khẩu trước khi sử dụng app (đây là lần đăng nhập đầu hoặc mật khẩu vừa được đặt lại).');
     }
     req.auth = user;

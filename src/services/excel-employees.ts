@@ -5,6 +5,7 @@
 import { randomInt } from 'node:crypto';
 import ExcelJS from 'exceljs';
 import type pg from 'pg';
+import { requiresPasswordChangeFor, type ForcePasswordChangePolicy } from '../config.js';
 import { tx, type Db, type Queryable } from '../db.js';
 import { conflict, unprocessable } from '../lib/errors.js';
 import { hashSecret } from '../lib/password.js';
@@ -32,7 +33,7 @@ export interface ImportOptions {
   pool: Db;
   actorCode: string;
   now: Date;
-  forcePasswordChange: boolean;
+  forcePasswordChange: ForcePasswordChangePolicy;
   fileName: string;
   buffer: Buffer;
   dryRun: boolean;
@@ -388,7 +389,7 @@ export async function buildEmployeesWorkbookBuffer(opts: ExportWorkbookOptions):
   refWs.addRow([]);
   refWs.addRow(['HƯỚNG DẪN NHẬP FILE EXCEL HÀNG LOẠT:']);
   refWs.addRow(['1. File hỗ trợ tự nhận diện dòng tiêu đề (kể cả file báo cáo công ty có dòng tên công ty phía trên) và các cột: Mã nhân viên, Họ và tên, Giới tính, Bộ phận, Vị trí công việc, Tình trạng, SĐT, Email, Ngày sinh, Ngày vào làm.']);
-  refWs.addRow(['2. Tài khoản thêm mới qua Excel sẽ có mật khẩu mặc định 123456 (đổi ở lần đăng nhập đầu), mã PIN ký OT mặc định 1234, và tự sinh mã thẻ RFID.']);
+  refWs.addRow(['2. Tài khoản thêm mới qua Excel sẽ có mật khẩu mặc định 123456 (tự đổi trong Cài đặt khi cần; riêng tài khoản Quản trị bắt buộc đổi ở lần đăng nhập đầu), mã PIN ký OT mặc định 1234, và tự sinh mã thẻ RFID.']);
   refWs.addRow(['3. Nếu Bộ phận + Vị trí công việc chưa có trong bảng trên, hệ thống hỗ trợ tự động tạo vị trí mới khi Import.']);
   refWs.addRow(['4. Nhân viên có Tình trạng "Đã nghỉ việc" sẽ tự động bị khóa đăng nhập ứng dụng.']);
 
@@ -631,11 +632,17 @@ export async function importEmployeesFromFile(opts: ImportOptions): Promise<Impo
   }
 
   // Nạp dữ liệu tham chiếu một lần duy nhất (O(1) lookup cho 1000+ dòng)
-  const [existingEmpsRows, positionsRows, titlesRows] = await Promise.all([
+  const [existingEmpsRows, positionsRows, titlesRows, adminTitlesRows] = await Promise.all([
     pool.query<{ code: string; card_uid: string; status: EmployeeStatus }>('SELECT code, card_uid, status FROM employees'),
     pool.query<{ id: string; code: string; name: string; department: string }>('SELECT id, code, name, department FROM work_positions'),
     pool.query<{ id: string; code: string; name: string }>('SELECT id, code, name FROM job_titles'),
+    pool.query<{ id: string }>(
+      `SELECT t.id FROM job_titles t
+        WHERE t.base_role = 'admin'
+           OR EXISTS (SELECT 1 FROM job_title_permissions jtp WHERE jtp.title_id = t.id AND jtp.permission_key = 'admin:hr')`,
+    ),
   ]);
+  const adminTitleIds = new Set(adminTitlesRows.rows.map((t) => t.id));
 
   const existingEmpByCode = new Map(existingEmpsRows.rows.map((e) => [e.code, e]));
   const usedCardUids = new Set(existingEmpsRows.rows.map((e) => e.card_uid));
@@ -994,7 +1001,7 @@ export async function importEmployeesFromFile(opts: ImportOptions): Promise<Impo
           toInsert.map(() => defaultPinHash),
           toInsert.map(() => defaultPasswordHash),
           toInsert.map(() => 'noon'),
-          toInsert.map(() => forcePasswordChange),
+          toInsert.map((r) => requiresPasswordChangeFor(forcePasswordChange, adminTitleIds.has(r.titleId))),
         ],
       );
 

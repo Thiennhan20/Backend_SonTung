@@ -9,13 +9,18 @@ npm-debug.log*
 .env.*
 !.env.example
 *.pem
+*.key
+*.p12
+*.crt
+*.pfx
 
 # PostgreSQL local data
 pgdata/
 
 
-# Local load test results
-loadtest/results/
+# Local load test
+loadtest/
+docs/LOAD_TEST.md
 
 # OS
 .DS_Store

@@ -776,6 +776,90 @@ describe('Tắt bắt đổi mật khẩu (FORCE_PASSWORD_CHANGE=false)', () => 
   });
 });
 
+describe('Chỉ bắt đổi mật khẩu với Admin (FORCE_PASSWORD_CHANGE=admin_only)', () => {
+  let admOnly: Ctx;
+  beforeAll(async () => { admOnly = await setup({ forcePasswordChange: 'admin_only' }); });
+  afterAll(async () => { await teardown(admOnly); });
+
+  it('NV thường dùng 123456 vào thẳng app (kể cả khi reset); tự đổi ở Cài đặt khi muốn', async () => {
+    const admin = api(admOnly, await login(admOnly, 'ADMIN'));
+    await admin('POST', '/admin/employees', {
+      code: 'NV003',
+      name: 'Công nhân Tự Do',
+      initialAssignments: [{ positionId: 'pos-kho', titleId: 'title-worker' }],
+    });
+    const r1 = await api(admOnly)('POST', '/auth/login', { identifier: 'NV003', password: '123456' });
+    expect(r1.status).toBe(200);
+    expect(r1.body.mustChangePassword).toBe(false);
+    const nv = api(admOnly, r1.body.token);
+    expect((await nv('GET', '/bootstrap')).status).toBe(200);
+
+    // Tự đổi mật khẩu ở Cài đặt vẫn hoạt động bình thường
+    expect((await nv('PATCH', '/auth/change-password', { currentPassword: '123456', newPassword: 'nv-moi-1' })).status).toBe(200);
+
+    // Admin đặt lại mật khẩu về 123456 cho NV thường → cũng không ép đổi
+    const rs = await admin('POST', '/admin/employees/NV003/reset-password');
+    expect(rs.status).toBe(200);
+    expect(rs.body.message).not.toContain('và đổi mật khẩu mới');
+    const r2 = await api(admOnly)('POST', '/auth/login', { identifier: 'NV003', password: '123456' });
+    expect(r2.body.mustChangePassword).toBe(false);
+  });
+
+  it('Admin mới hoặc Admin bị reset vẫn bắt buộc đổi mật khẩu ở lần đăng nhập đầu', async () => {
+    const admin = api(admOnly, await login(admOnly, 'ADMIN'));
+    await admin('POST', '/admin/employees', {
+      code: 'ADM02',
+      name: 'Quản trị Mới',
+      initialAssignments: [{ positionId: 'pos-itd', titleId: 'title-admin' }],
+    });
+    const r1 = await api(admOnly)('POST', '/auth/login', { identifier: 'ADM02', password: '123456' });
+    expect(r1.status).toBe(200);
+    expect(r1.body.mustChangePassword).toBe(true);
+    const a2 = api(admOnly, r1.body.token);
+    expect((await a2('GET', '/bootstrap')).body.code).toBe('PASSWORD_CHANGE_REQUIRED');
+    expect((await a2('PATCH', '/auth/change-password', { currentPassword: '123456', newPassword: 'adm-moi-1' })).status).toBe(200);
+    expect((await a2('GET', '/bootstrap')).status).toBe(200);
+
+    // Đặt lại mật khẩu cho Admin → bắt đổi lại
+    const rs = await admin('POST', '/admin/employees/ADM02/reset-password');
+    expect(rs.status).toBe(200);
+    expect(rs.body.message).toContain('đổi mật khẩu mới');
+    const r2 = await api(admOnly)('POST', '/auth/login', { identifier: 'ADM02', password: '123456' });
+    expect(r2.body.mustChangePassword).toBe(true);
+  });
+});
+
+describe('Quên mật khẩu (POST /auth/forgot-password)', () => {
+  it('Gửi yêu cầu bằng phần số mã NV → báo khẩn tới Admin + ghi audit; chặn NV không tồn tại / đã nghỉ việc', async () => {
+    const r = await api(ctx)('POST', '/auth/forgot-password', {
+      identifier: '0108',
+      note: 'Chuyền May 01, nhờ reset giúp',
+    });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ok: true, employeeCode: 'ST0108' });
+    expect(r.body.notifiedAdmins).toBeGreaterThanOrEqual(1);
+
+    const admin = await as('ADMIN');
+    const inbox = await admin('GET', '/notifications/my?unreadOnly=true');
+    expect(inbox.status).toBe(200);
+    const hit = inbox.body.notifications.find(
+      (n: any) => n.category === 'urgent' && String(n.title).includes('ST0108'),
+    );
+    expect(hit).toBeTruthy();
+    expect(hit.body).toContain('Chuyền May 01');
+
+    const logs = (await admin('GET', '/admin/audit-logs?action=auth.forgot_password')).body.logs;
+    expect(logs[0]).toMatchObject({ action: 'auth.forgot_password', target: 'ST0108' });
+
+    expect((await api(ctx)('POST', '/auth/forgot-password', { identifier: 'KHONG_TON_TAI' })).status).toBe(404);
+
+    await admin('PUT', '/admin/employees/ST0215', { name: 'Trần Thị Ngọc Bích', status: 'resigned' });
+    const resigned = await api(ctx)('POST', '/auth/forgot-password', { identifier: 'ST0215' });
+    expect(resigned.status).toBe(403);
+    expect(resigned.body.code).toBe('EMPLOYEE_RESIGNED');
+  });
+});
+
 // ======================================================================
 describe('Hồ sơ nhân sự (giới tính, tình trạng, SĐT) & Xuất/Nhập Excel ~1.000 nhân sự', () => {
   function buildMultipart(fieldName: string, filename: string, mimeType: string, content: Buffer) {
@@ -1555,5 +1639,89 @@ describe('Bản demo: đăng nhập bằng phần số của mã NV + ghi sản 
     const mine = await worker('GET', '/production/logs?scope=mine');
     expect(mine.status).toBe(200);
     expect(mine.body.logs.find((l: any) => l.id === logId)).toMatchObject({ operationGroupName: 'NHÓM PHỤ, LẤY DẤU', quantity: 140 });
+  });
+});
+
+// ======================================================================
+describe('Hiệu năng & Batch SQL / Bootstrap tối ưu', () => {
+  it('GET /notifications/unread-count trả chính xác số chưa đọc trước/sau khi đọc', async () => {
+    const admin = await as('ADMIN');
+    const worker = await as('ST0108');
+    const c0 = await worker('GET', '/notifications/unread-count');
+    expect(c0.status).toBe(200);
+    const sent = await admin('POST', '/notifications/send', {
+      title: 'Kiểm tra đếm nhanh',
+      body: 'Thông báo test unread-count',
+      targetType: 'employees',
+      targetEmployeeCodes: ['ST0108'],
+      sendPush: false,
+    });
+    expect(sent.status).toBe(201);
+    const c1 = await worker('GET', '/notifications/unread-count');
+    expect(c1.body.unreadCount).toBe(c0.body.unreadCount + 1);
+
+    await worker('POST', `/notifications/my/${sent.body.announcementId}/read`, {});
+    const c2 = await worker('GET', '/notifications/unread-count');
+    expect(c2.body.unreadCount).toBe(c0.body.unreadCount);
+  });
+
+  it('GET /bootstrap?includeMeals=false bỏ qua dữ liệu suất ăn QR và giữ nguyên dữ liệu tổ chức', async () => {
+    const admin = await as('ADMIN');
+    const res = await admin('GET', '/bootstrap?includeMeals=false');
+    expect(res.status).toBe(200);
+    expect(res.body.menus).toEqual([]);
+    expect(res.body.mealSelections).toEqual([]);
+    expect(res.body.shiftPlans).toEqual([]);
+    expect(res.body.departmentStats).toEqual([]);
+    expect(res.body.scanLogs).toEqual([]);
+    expect(res.body.employees.length).toBe(15);
+    expect(res.body.positions.length).toBeGreaterThan(0);
+    expect(res.body.jobTitles.length).toBeGreaterThan(0);
+    expect(res.body.assignments.length).toBe(20);
+  });
+
+  it('POST /auth/login với includeBootstrap=true nhúng luôn bootstrap, không cần gọi vòng 2', async () => {
+    const loginRes = await api(ctx)('POST', '/auth/login', {
+      identifier: 'ADMIN',
+      password: '123',
+      includeBootstrap: true,
+      includeMeals: false,
+    });
+    // ADMIN seed có mật khẩu 123456
+    expect(loginRes.status).toBe(401);
+
+    const okRes = await api(ctx)('POST', '/auth/login', {
+      identifier: 'ADMIN',
+      password: '123456',
+      includeBootstrap: true,
+      includeMeals: false,
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.bootstrap).toBeTruthy();
+    expect(okRes.body.bootstrap.employees).toHaveLength(15);
+    expect(okRes.body.bootstrap.assignments).toHaveLength(20);
+    expect(okRes.body.bootstrap.menus).toEqual([]);
+  });
+
+  it('Batch luân chuyển nhiều nhân sự & batch tính lương tháng đồng nhất kết quả', async () => {
+    const admin = await as('ADMIN');
+    const tr = await admin('POST', '/admin/transfers', {
+      employeeCodes: ['ST0108', 'ST0042'],
+      transferType: 'transfer',
+      toPositionId: 'pos-kcs',
+      reason: 'Điều chuyển batch test',
+      notifyEmployees: false,
+    });
+    expect(tr.status).toBe(201);
+    expect(tr.body.transferredCount).toBe(2);
+    expect(tr.body.transfers).toHaveLength(2);
+
+    const calc = await admin('POST', '/payroll/calculate', {
+      month: '2026-11',
+      defaultOtHourlyRate: 40000,
+      overwriteDrafts: true,
+    });
+    expect(calc.status).toBe(200);
+    expect(calc.body.createdOrUpdated).toBeGreaterThanOrEqual(10);
   });
 });
