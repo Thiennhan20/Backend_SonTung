@@ -22,6 +22,8 @@ export async function setup(cfg: Record<string, unknown> = {}): Promise<Ctx> {
   await migrate(pool, () => undefined);
   const app = await buildApp({
     pool, clock, logger: false,
+    // Test không gọi API đơn hàng thật: mặc định trả danh sách rỗng
+    fetchExternalOrders: async () => ({ orders: [], invalid: 0, message: 'Orders retrieved successfully.', fetchedAt: new Date().toISOString() }),
     cfg: { allowTestMode: true, loginRateLimit: 10_000, otApprovalMode: 'flexible', pinCheck: 'strict',
       loginMaxFailed: 5, loginLockMinutes: 5, forcePasswordChange: true, ...cfg },
   });

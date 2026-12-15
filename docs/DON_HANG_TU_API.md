@@ -1,0 +1,36 @@
+# Đơn hàng lấy từ API ngoài
+
+Đơn hàng **không còn tạo / sửa / xóa trong app**. Backend gọi `https://api.thienhanga.vn/api/orders` (đổi bằng biến `EXTERNAL_ORDERS_URL`),
+kiểm tra từng dòng đúng kiểu dữ liệu rồi đồng bộ vào bảng `production_orders` để phiếu sản lượng vẫn tham chiếu được.
+
+## Dành cho người làm giao diện
+
+| API | Mô tả |
+|---|---|
+| `GET /api/production/orders?q=&status=&source=` | Danh sách đơn (đã đồng bộ), có tiến độ. Mặc định `source=external` (chỉ đơn từ API). Mỗi đơn có `external` = **toàn bộ trường gốc** của API (billNumber, po, nameCustomer, quantity, dateBill, dateExt, …). Kèm `sync` = trạng thái lần gọi API gần nhất. |
+| `GET /api/production/orders/:id` | Chi tiết 1 đơn (cũng có `external`). `id` có dạng `ext-<billNumber thường>`, ví dụ `ext-oa20261200001`. |
+| `GET /api/production/external-orders?q=&refresh=true` | Danh sách **đúng định dạng của API** `{ isSucceeded, message, data[] }`, tìm theo số phiếu / PO / khách / mã hàng / màu. `refresh=true` bỏ qua bộ đệm. |
+| `POST` · `PUT` · `DELETE /api/production/orders…` | **Đã ngừng**, luôn trả `405` với `code: "ORDERS_FROM_API"`. Ẩn các nút Tạo / Sửa / Xóa đơn trên giao diện. |
+
+Luồng nhập sản lượng giữ nguyên: chọn đơn → chọn Nhóm → Công đoạn → `POST /api/production/logs/by-operation` với `orderId` là `id` ở trên.
+
+### Ánh xạ trường API → đơn hàng
+
+| API | Đơn hàng (`orders[]`) |
+|---|---|
+| `billNumber` | `orderCode` (số phiếu / PS, in hoa) |
+| `codeProduct` | `styleCode` |
+| `nameCustomer` | `customerName` |
+| `nameColor` | `colorSpec` |
+| `quantity` (làm tròn, tối thiểu 1) | `targetQty` |
+| `dateBill` / `dateExt` | `startDate` / `dueDate` (lấy phần ngày) |
+| `confirmFinal` | `status`: `true` → `in_progress`, `false` → `draft` (chỉ khi đơn mới xuất hiện; về sau không ghi đè trạng thái) |
+| `po` | `note` = `PO <po>` (đầy đủ trong `external.po`) |
+
+### Lưu ý
+- Kiểu dữ liệu theo file *data type*; thực tế `codeColor`/`nameColor` có đơn trả `null` nên được chấp nhận `null`. Dòng sai kiểu hoặc trùng `billNumber` bị bỏ và đếm ở `sync.invalid`.
+- API **không có May/Wash** nên mọi đơn gán loại `EXTERNAL_ORDERS_TYPE` (mặc định `may`).
+- Bộ đệm 60 giây (`EXTERNAL_ORDERS_TTL_SECONDS`). API lỗi/hết giờ thì vẫn trả đơn đã đồng bộ lần trước, `sync.ok=false`, `sync.stale=true`, `sync.error` mô tả lỗi.
+- Đơn biến mất khỏi API vẫn được giữ lại (vì đã có phiếu sản lượng). Đơn tạo tay cũ có `source: "manual"`, xem bằng `?source=manual` hoặc `?source=all`.
+- Cần chạy migration `008_orders_from_external_api.sql` (tự chạy khi `AUTO_MIGRATE=true`).
+- Kiểm tra nhanh API: `npx tsx scripts/check-external-orders.ts`.

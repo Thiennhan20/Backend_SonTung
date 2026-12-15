@@ -1,3 +1,4 @@
+import { createExternalOrdersService, type ExternalOrdersFetcher, type ExternalOrdersService } from './services/external-orders.js';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import compress from '@fastify/compress';
 import cors from '@fastify/cors';
@@ -32,6 +33,7 @@ export interface AppDeps {
   pool: Db;
   clock: Clock;
   cfg: AppConfig;
+  externalOrders: ExternalOrdersService;
 }
 
 declare module 'fastify' {
@@ -47,6 +49,8 @@ declare module 'fastify' {
 }
 
 export interface BuildOptions {
+  /** Thay bộ lấy đơn hàng từ API (dùng cho test, tránh gọi mạng thật). */
+  fetchExternalOrders?: ExternalOrdersFetcher;
   pool?: Db;
   clock?: Clock;
   cfg?: Partial<AppConfig>;
@@ -69,7 +73,12 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
-  app.decorate('deps', { pool, clock, cfg });
+  const externalOrders = createExternalOrdersService(
+    pool,
+    { url: cfg.externalOrdersUrl, timeoutMs: cfg.externalOrdersTimeoutMs, ttlSeconds: cfg.externalOrdersTtlSeconds, defaultOrderType: cfg.externalOrdersType },
+    opts.fetchExternalOrders,
+  );
+  app.decorate('deps', { pool, clock, cfg, externalOrders });
   app.decorateRequest('auth', null as unknown as AuthUser);
 
   await app.register(cors, {
