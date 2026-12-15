@@ -10,7 +10,7 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { tx } from '../db.js';
-import { conflict, forbidden, notFound, unprocessable } from '../lib/errors.js';
+import { AppError, conflict, forbidden, notFound, unprocessable } from '../lib/errors.js';
 import { vnDateIso } from '../lib/time.js';
 import { auth, Code, DateIso, OptionalDateIso, ProductionOrderStatusSchema, ProductionTypeSchema } from '../schemas.js';
 import { sendNotification } from '../services/notifications.js';
@@ -247,6 +247,10 @@ export async function productionRoutes(fastify: FastifyInstance) {
         dueDate: o.due_date ?? '',
         status: o.status as 'draft' | 'in_progress' | 'completed' | 'closed',
         note: o.note ?? '',
+        source: (o.source ?? 'manual') as 'manual' | 'external',
+        /** Toàn bộ trường gốc từ API đơn hàng (billNumber, po, nameCustomer, quantity, dateBill, ...). null với đơn tạo tay cũ. */
+        external: o.external ?? null,
+        syncedAt: o.synced_at ? new Date(o.synced_at).toISOString() : null,
         createdByCode: o.created_by_code,
         createdByName: o.created_by_name,
         createdAt: new Date(o.created_at).toISOString(),
@@ -525,12 +529,19 @@ export async function productionRoutes(fastify: FastifyInstance) {
       querystring: z.object({
         orderType: ProductionTypeSchema.optional(),
         status: ProductionOrderStatusSchema.optional(),
+        /** Mặc định chỉ đơn lấy từ API; 'manual' = đơn tạo tay cũ; 'all' = cả hai. */
+        source: z.enum(['external', 'manual', 'all']).optional().default('external'),
         q: z.string().max(100).optional(),
       }),
     },
   }, async (req) => {
+    const sync = await app.deps.externalOrders.sync();
     const where: string[] = [];
     const params: unknown[] = [];
+    if (req.query.source !== 'all') {
+      params.push(req.query.source);
+      where.push(`source = $${params.length}`);
+    }
     if (req.query.orderType) {
       params.push(req.query.orderType);
       where.push(`order_type = $${params.length}`);
@@ -550,7 +561,7 @@ export async function productionRoutes(fastify: FastifyInstance) {
         LIMIT 200`,
       params,
     );
-    return { ok: true, orders: await hydrateOrders(rows) };
+    return { ok: true, sync, orders: await hydrateOrders(rows) };
   });
 
   app.get('/production/orders/:id', {
@@ -614,231 +625,41 @@ export async function productionRoutes(fastify: FastifyInstance) {
     });
   }
 
+  // Danh sách đơn hàng đúng kiểu dữ liệu của API (isSucceeded / message / data[]), có tìm kiếm.
+  app.get('/production/external-orders', {
+    onRequest: [app.requirePerm('prod:log', 'prod:approve', 'prod:manage')],
+    schema: {
+      tags,
+      summary: 'Đơn hàng lấy thẳng từ API đơn hàng (đã kiểm tra kiểu dữ liệu), tìm theo số phiếu / PO / khách / mã hàng / màu',
+      security: auth,
+      querystring: z.object({ q: z.string().max(100).optional(), refresh: z.coerce.boolean().optional() }),
+    },
+  }, async (req) => {
+    const { status, result } = await app.deps.externalOrders.list(Boolean(req.query.refresh));
+    const q = req.query.q?.trim().toLowerCase();
+    const data = (result?.orders ?? []).filter((o) => !q || [o.billNumber, o.po, o.nameCustomer, o.codeProduct, o.nameProduct, o.nameColor, o.sku, o.skuName].some((v) => (v ?? '').toLowerCase().includes(q)));
+    return { isSucceeded: result !== null, message: result?.message ?? status.error ?? 'Chưa lấy được đơn hàng.', data, sync: status };
+  });
+
+  // Đơn hàng lấy hoàn toàn từ API ngoài: không còn tạo / sửa / xóa trong app.
+  const ordersFromApi = () => new AppError(
+    405,
+    'ORDERS_FROM_API',
+    'Đơn hàng được lấy tự động từ hệ thống đơn hàng (API), không tạo / sửa / xóa trong ứng dụng này.',
+  );
   app.post('/production/orders', {
     onRequest: [app.requirePerm('prod:manage', 'admin:hr')],
-    schema: {
-      tags,
-      summary: 'Tạo đơn hàng mới (tách riêng Đơn hàng May / Đơn hàng Wash)',
-      security: auth,
-      body: OrderBody,
-    },
-  }, async (req, reply) => {
-    const b = req.body;
-    const orderId = newId(b.orderType === 'may' ? 'ordm' : 'ordw');
-    await tx(pool, async (c) => {
-      if ((await c.query('SELECT 1 FROM production_orders WHERE order_code = $1', [b.orderCode])).rowCount) {
-        throw conflict('ORDER_CODE_EXISTS', `Mã đơn hàng ${b.orderCode} đã tồn tại.`);
-      }
-      const ops = await validateOrderOperations(c, b.orderType, b.targetQty, b.operations);
-      await c.query(
-        `INSERT INTO production_orders(
-           id, order_code, order_type, style_code, customer_name, color_spec, department,
-           target_qty, start_date, due_date, status, note, created_by_code, created_by_name
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-        [
-          orderId, b.orderCode, b.orderType, b.styleCode, b.customerName, b.colorSpec, b.department,
-          b.targetQty, b.startDate || null, b.dueDate || null, b.status, b.note,
-          req.auth.employeeCode, req.auth.employeeName,
-        ],
-      );
-      if (ops.length > 0) {
-        await c.query(
-          `INSERT INTO production_order_operations(
-             id, order_id, operation_id, stt, operation_code, operation_name, category, unit_price, target_qty, note
-           )
-           SELECT u.id, $1, u.op_id, u.stt, u.op_code, u.op_name, $2, u.unit_price, u.target_qty, u.note
-             FROM unnest(
-               $3::text[], $4::text[], $5::int[], $6::text[], $7::text[], $8::numeric[], $9::int[], $10::text[]
-             ) AS u(id, op_id, stt, op_code, op_name, unit_price, target_qty, note)`,
-          [
-            orderId,
-            b.orderType,
-            ops.map(() => newId('oop')),
-            ops.map((op) => op.operationId),
-            ops.map((op) => op.stt),
-            ops.map((op) => op.operationCode),
-            ops.map((op) => op.operationName),
-            ops.map((op) => op.unitPrice),
-            ops.map((op) => op.targetQty),
-            ops.map((op) => op.note),
-          ],
-        );
-      }
-      await audit(c, req.auth.employeeCode, 'production_order.create', orderId, {
-        orderCode: b.orderCode, orderType: b.orderType, targetQty: b.targetQty, opCount: ops.length,
-      });
-    });
-    const row = (await pool.query('SELECT * FROM production_orders WHERE id = $1', [orderId])).rows[0];
-    const [order] = await hydrateOrders([row]);
-    reply.status(201);
-    return { ok: true, order, message: `Đã tạo đơn hàng ${b.orderType === 'may' ? 'May' : 'Wash'} ${b.orderCode}.` };
-  });
-
+    schema: { tags, summary: 'ĐÃ NGỪNG: đơn hàng lấy từ API ngoài, không tạo tay (luôn trả 405)', security: auth, deprecated: true },
+  }, async () => { throw ordersFromApi(); });
   app.put('/production/orders/:id', {
     onRequest: [app.requirePerm('prod:manage', 'admin:hr')],
-    schema: {
-      tags,
-      summary: 'Cập nhật đơn hàng & danh sách công đoạn (bảo vệ sản lượng đã ghi)',
-      security: auth,
-      params: z.object({ id: z.string().min(1) }),
-      body: OrderBody,
-    },
-  }, async (req) => {
-    const id = req.params.id;
-    const b = req.body;
-    await tx(pool, async (c) => {
-      const cur = (await c.query('SELECT * FROM production_orders WHERE id = $1 FOR UPDATE', [id])).rows[0];
-      if (!cur) throw notFound('ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
-      if ((await c.query('SELECT 1 FROM production_orders WHERE order_code = $1 AND id <> $2', [b.orderCode, id])).rowCount) {
-        throw conflict('ORDER_CODE_EXISTS', `Mã đơn hàng ${b.orderCode} đã tồn tại.`);
-      }
-      if (cur.order_type !== b.orderType) {
-        const hasLogs = Number((await c.query('SELECT count(*) AS n FROM production_logs WHERE order_id = $1', [id])).rows[0].n);
-        if (hasLogs > 0) {
-          throw conflict('ORDER_HAS_LOGS', 'Đơn hàng đã có sản lượng ghi nhận nên không thể đổi loại May ↔ Wash.');
-        }
-      }
-      const ops = await validateOrderOperations(c, b.orderType, b.targetQty, b.operations);
-      const existingOps = (await c.query('SELECT * FROM production_order_operations WHERE order_id = $1', [id])).rows;
-      const loggedAgg = (
-        await c.query(
-          `SELECT order_op_id, COALESCE(SUM(quantity) FILTER (WHERE status IN ('pending','approved')), 0) AS used_qty
-             FROM production_logs WHERE order_id = $1 GROUP BY order_op_id`,
-          [id],
-        )
-      ).rows;
-      const usedMap = new Map<string, number>(loggedAgg.map((r) => [r.order_op_id, Number(r.used_qty)]));
-      const existingByCode = new Map(existingOps.map((o) => [o.operation_code, o]));
-      const nextCodes = new Set(ops.map((o) => o.operationCode));
-
-      for (const oldOp of existingOps) {
-        if (!nextCodes.has(oldOp.operation_code) && (usedMap.get(oldOp.id) ?? 0) > 0) {
-          throw conflict('ORDER_OP_IN_USE', `Công đoạn ${oldOp.operation_code} đã có công nhân ghi nhận sản lượng, không thể gỡ bỏ.`);
-        }
-      }
-
-      await c.query(
-        `UPDATE production_orders
-            SET order_code = $2, order_type = $3, style_code = $4, customer_name = $5, color_spec = $6,
-                department = $7, target_qty = $8, start_date = $9, due_date = $10, status = $11, note = $12, updated_at = now()
-          WHERE id = $1`,
-        [
-          id, b.orderCode, b.orderType, b.styleCode, b.customerName, b.colorSpec,
-          b.department, b.targetQty, b.startDate || null, b.dueDate || null, b.status, b.note,
-        ],
-      );
-
-      const deleteIds = existingOps.filter((o) => !nextCodes.has(o.operation_code)).map((o) => o.id as string);
-      const toUpdateOps: {
-        id: string;
-        operationId: string | null;
-        stt: number;
-        operationName: string;
-        unitPrice: number;
-        targetQty: number;
-        note: string;
-      }[] = [];
-      const toInsertOps: typeof ops = [];
-
-      for (const op of ops) {
-        const old = existingByCode.get(op.operationCode);
-        if (old) {
-          const used = usedMap.get(old.id) ?? 0;
-          if (op.targetQty < used) {
-            throw unprocessable(
-              'TARGET_BELOW_LOGGED',
-              `Chỉ tiêu công đoạn ${op.operationCode} (${op.targetQty}) không thể nhỏ hơn sản lượng đã ghi (${used}).`,
-            );
-          }
-          toUpdateOps.push({
-            id: old.id,
-            operationId: op.operationId,
-            stt: op.stt,
-            operationName: op.operationName,
-            unitPrice: op.unitPrice,
-            targetQty: op.targetQty,
-            note: op.note,
-          });
-        } else {
-          toInsertOps.push(op);
-        }
-      }
-
-      if (deleteIds.length > 0) {
-        await c.query('DELETE FROM production_order_operations WHERE id = ANY($1)', [deleteIds]);
-      }
-      if (toUpdateOps.length > 0) {
-        await c.query(
-          `UPDATE production_order_operations AS t
-              SET operation_id = u.op_id, stt = u.stt, operation_name = u.op_name,
-                  category = $1, unit_price = u.unit_price, target_qty = u.target_qty, note = u.note
-             FROM unnest(
-               $2::text[], $3::text[], $4::int[], $5::text[], $6::numeric[], $7::int[], $8::text[]
-             ) AS u(id, op_id, stt, op_name, unit_price, target_qty, note)
-            WHERE t.id = u.id`,
-          [
-            b.orderType,
-            toUpdateOps.map((x) => x.id),
-            toUpdateOps.map((x) => x.operationId),
-            toUpdateOps.map((x) => x.stt),
-            toUpdateOps.map((x) => x.operationName),
-            toUpdateOps.map((x) => x.unitPrice),
-            toUpdateOps.map((x) => x.targetQty),
-            toUpdateOps.map((x) => x.note),
-          ],
-        );
-      }
-      if (toInsertOps.length > 0) {
-        await c.query(
-          `INSERT INTO production_order_operations(
-             id, order_id, operation_id, stt, operation_code, operation_name, category, unit_price, target_qty, note
-           )
-           SELECT u.id, $1, u.op_id, u.stt, u.op_code, u.op_name, $2, u.unit_price, u.target_qty, u.note
-             FROM unnest(
-               $3::text[], $4::text[], $5::int[], $6::text[], $7::text[], $8::numeric[], $9::int[], $10::text[]
-             ) AS u(id, op_id, stt, op_code, op_name, unit_price, target_qty, note)`,
-          [
-            id,
-            b.orderType,
-            toInsertOps.map(() => newId('oop')),
-            toInsertOps.map((op) => op.operationId),
-            toInsertOps.map((op) => op.stt),
-            toInsertOps.map((op) => op.operationCode),
-            toInsertOps.map((op) => op.operationName),
-            toInsertOps.map((op) => op.unitPrice),
-            toInsertOps.map((op) => op.targetQty),
-            toInsertOps.map((op) => op.note),
-          ],
-        );
-      }
-      await audit(c, req.auth.employeeCode, 'production_order.update', id, { orderCode: b.orderCode, status: b.status });
-    });
-
-    const row = (await pool.query('SELECT * FROM production_orders WHERE id = $1', [id])).rows[0];
-    const [order] = await hydrateOrders([row]);
-    return { ok: true, order, message: `Đã cập nhật đơn hàng ${b.orderCode}.` };
-  });
-
+    schema: { tags, summary: 'ĐÃ NGỪNG: đơn hàng lấy từ API ngoài, không sửa tay (luôn trả 405)', security: auth, deprecated: true, params: z.object({ id: z.string().min(1) }) },
+  }, async () => { throw ordersFromApi(); });
   app.delete('/production/orders/:id', {
     onRequest: [app.requirePerm('prod:manage', 'admin:hr')],
-    schema: { tags, summary: 'Xóa đơn hàng (chặn nếu đã có sản lượng đã duyệt)', security: auth, params: z.object({ id: z.string().min(1) }) },
-  }, async (req) => {
-    const id = req.params.id;
-    return tx(pool, async (c) => {
-      const approvedCount = Number(
-        (await c.query(`SELECT count(*) AS n FROM production_logs WHERE order_id = $1 AND status = 'approved'`, [id])).rows[0].n,
-      );
-      if (approvedCount > 0) {
-        throw conflict('ORDER_HAS_APPROVED_LOGS', 'Đơn hàng đã có sản lượng được duyệt, hãy chuyển trạng thái sang "Đã đóng".');
-      }
-      const r = (await c.query('DELETE FROM production_orders WHERE id = $1 RETURNING order_code', [id])).rows[0];
-      if (!r) throw notFound('ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
-      await audit(c, req.auth.employeeCode, 'production_order.delete', id, { orderCode: r.order_code });
-      return { ok: true, message: `Đã xóa đơn hàng ${r.order_code}.` };
-    });
-  });
+    schema: { tags, summary: 'ĐÃ NGỪNG: đơn hàng lấy từ API ngoài, không xóa tay (luôn trả 405)', security: auth, deprecated: true, params: z.object({ id: z.string().min(1) }) },
+  }, async () => { throw ordersFromApi(); });
 
-  // =============================== CÔNG NHÂN TỰ GHI NHẬN & DUYỆT SẢN LƯỢNG ===============================
   app.get('/production/logs', {
     onRequest: [app.requirePerm('prod:log', 'prod:approve', 'prod:manage')],
     schema: {

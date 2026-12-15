@@ -63,6 +63,12 @@ export const config = {
   loginLockMinutes: int('LOGIN_LOCK_MINUTES', 5),
   /** 'admin_only' (mặc định): chỉ bắt đổi mật khẩu lần đầu/khi reset với Admin; 'true': mọi tài khoản; 'false': tắt. */
   forcePasswordChange: forcePasswordPolicy('FORCE_PASSWORD_CHANGE', 'admin_only'),
+  /** Đơn hàng lấy từ API ngoài (không còn tạo tay trong app). */
+  externalOrdersUrl: (process.env.EXTERNAL_ORDERS_URL ?? 'https://api.thienhanga.vn/api/orders').trim(),
+  externalOrdersTimeoutMs: int('EXTERNAL_ORDERS_TIMEOUT_MS', 15000),
+  externalOrdersTtlSeconds: int('EXTERNAL_ORDERS_TTL_SECONDS', 60),
+  /** API không có thông tin May/Wash nên gán chung một loại cho đơn từ API: 'may' (mặc định) hoặc 'wash'. */
+  externalOrdersType: (process.env.EXTERNAL_ORDERS_TYPE === 'wash' ? 'wash' : 'may') as 'may' | 'wash',
   webConcurrency: int('WEB_CONCURRENCY', 1),
   logLevel: process.env.LOG_LEVEL ?? (env === 'production' ? 'info' : 'warn'),
 };

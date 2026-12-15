@@ -1400,48 +1400,22 @@ describe('Phân quyền theo user, Luân chuyển bộ phận, Thông báo, Sả
     });
     expect(tplRes.statusCode).toBe(200);
 
-    // Chặn gắn công đoạn Wash vào đơn hàng May
-    const badOrder = await admin('POST', '/production/orders', {
-      orderCode: 'PO-BAD-01',
-      orderType: 'may',
-      targetQty: 100,
-      operations: [
-        { operationId: 'op-wash-01', operationCode: 'WASH-01', operationName: 'Cào râu mèo', unitPrice: 2500 },
-      ],
-    });
-    expect(badOrder.status).toBe(422);
-    expect(badOrder.body.code).toBe('ORDER_TYPE_MISMATCH');
+    // Đơn hàng lấy từ API ngoài: không còn tạo / sửa / xóa tay
+    const created = await admin('POST', '/production/orders', { orderCode: 'PO-BAD-01', orderType: 'may', targetQty: 100, operations: [{ operationCode: 'MAY-TEST99', operationName: 'x' }] });
+    expect(created.status).toBe(405);
+    expect(created.body.code).toBe('ORDERS_FROM_API');
+    expect((await admin('PUT', '/production/orders/ord-may-01', {})).status).toBe(405);
+    expect((await admin('DELETE', '/production/orders/ord-may-01')).status).toBe(405);
 
-    // Số lượng công đoạn không được lớn hơn số lượng đơn
-    const overOp = await admin('POST', '/production/orders', {
-      orderCode: 'PO-BAD-02', orderType: 'may', targetQty: 10,
-      operations: [{ operationId: opRes.body.operation.id, operationCode: 'MAY-TEST99', operationName: 'Tra dây kéo', targetQty: 50 }],
-    });
-    expect(overOp.status).toBe(422);
-    expect(overOp.body.code).toBe('OPERATION_QTY_EXCEEDS_ORDER');
-
-    // Không gửi đơn giá → lấy giá danh mục (2.500đ), không bị 0đ
-    const noPrice = await admin('POST', '/production/orders', {
-      orderCode: 'PO-NOPRICE', orderType: 'may', targetQty: 10,
-      operations: [{ operationId: opRes.body.operation.id, operationCode: 'MAY-TEST99', operationName: 'Tra dây kéo' }],
-    });
-    expect(noPrice.status).toBe(201);
-    expect(noPrice.body.order.operations[0].unitPrice).toBe(2500);
-
-    // Tạo đơn hàng May chuẩn targetQty = 100
-    const ordRes = await admin('POST', '/production/orders', {
-      orderCode: 'PO-MAY-TEST-01',
-      orderType: 'may',
-      styleCode: 'ST-999',
-      customerName: 'Partner X',
-      targetQty: 100,
-      operations: [
-        { operationId: opRes.body.operation.id, stt: 1, operationCode: 'MAY-TEST99', operationName: 'Tra dây kéo quần jeans', unitPrice: 2500, targetQty: 100 },
-      ],
-    });
-    expect(ordRes.status).toBe(201);
-    const ordId = ordRes.body.order.id;
-    const orderOpId = ordRes.body.order.operations[0].id;
+    // Dữ liệu thử cho luồng phiếu sản lượng gắn công đoạn của đơn: chèn thẳng vào DB (đơn tạo tay cũ), vì API không còn cho tạo đơn
+    const ordId = 'ord-test-01';
+    const orderOpId = 'oop-test-01';
+    await ctx.pool.query(
+      `INSERT INTO production_orders(id, order_code, order_type, style_code, customer_name, target_qty, status, created_by_code, created_by_name, source)
+       VALUES ($1, 'PO-MAY-TEST-01', 'may', 'ST-999', 'Partner X', 100, 'in_progress', 'ADMIN', 'Admin', 'manual')`, [ordId]);
+    await ctx.pool.query(
+      `INSERT INTO production_order_operations(id, order_id, operation_id, stt, operation_code, operation_name, category, unit_price, target_qty)
+       VALUES ($1, $2, $3, 1, 'MAY-TEST99', 'Tra dây kéo quần jeans', 'may', 2500, 100)`, [orderOpId, ordId, opRes.body.operation.id]);
 
     // Công nhân ST0108 tự ghi nhận 70 sp -> trạng thái pending
     const log1 = await worker('POST', '/production/logs', {
@@ -1591,7 +1565,7 @@ describe('Bản demo: đăng nhập bằng phần số của mã NV + ghi sản 
     const leader = await as('20071311');
 
     // Tìm đơn theo PS / mã đơn
-    const found = await worker('GET', '/production/orders?q=PO-MAY-2611');
+    const found = await worker('GET', '/production/orders?q=PO-MAY-2611&source=all');
     expect(found.status).toBe(200);
     expect(found.body.orders.map((o: any) => o.id)).toContain('ord-may-01');
 
@@ -1723,5 +1697,65 @@ describe('Hiệu năng & Batch SQL / Bootstrap tối ưu', () => {
     });
     expect(calc.status).toBe(200);
     expect(calc.body.createdOrUpdated).toBeGreaterThanOrEqual(10);
+  });
+});
+
+
+// ======================================================================
+describe('Đơn hàng lấy từ API ngoài (không tạo tay)', () => {
+  it('đồng bộ từ API, giữ nguyên dữ liệu gốc, chặn tạo/sửa/xóa, API lỗi thì dùng bản đã đồng bộ', async () => {
+    const sample = (bill: string, extra: Record<string, unknown> = {}) => ({
+      warehouse: 'Kho Cty', billNumber: bill, finishedProductCode: null, codeCustomer: '43', nameCustomer: 'SIMONE',
+      codeProduct: 'CHH69', nameProduct: 'Bag', unitName: 'Tấm', codeColor: 'LHBLK', nameColor: 'LHBLK', po: '4002',
+      codeART: null, nameART: null, quantity: 267, conversionQuantity: 0, dateBill: '2026-12-01T09:37:10.573',
+      dateExt: '2026-12-17T09:37:10.573', dateCreate: '2026-12-01T09:46:46.517', confirmFinal: true,
+      productTypeName: 'Sản xuất', productSubTypeName: 'CM', skuName: '003022', productType: 'Sản xuất', productSubType: 'CM', sku: '003022', customer: 'SIMONE', ...extra,
+    });
+    let fail = false;
+    const ext = await setup({ externalOrdersTtlSeconds: 1 });
+    // dùng bộ lấy đơn giả (không gọi mạng thật)
+    const { buildApp } = await import('../src/app.js');
+    const { ExternalOrderSchema } = await import('../src/services/external-orders.js');
+    const app2 = await buildApp({
+      pool: ext.pool, logger: false,
+      cfg: { allowTestMode: true, loginRateLimit: 10_000, forcePasswordChange: false, externalOrdersTtlSeconds: 0 },
+      fetchExternalOrders: async () => {
+        if (fail) throw new Error('mất mạng');
+        const orders = [sample('OA20261200001'), sample('OA20261200016', { po: null, quantity: 99.6 })].map((o) => ExternalOrderSchema.parse(o));
+        return { orders, invalid: 0, message: 'Orders retrieved successfully.', fetchedAt: new Date().toISOString() };
+      },
+    });
+    await app2.ready();
+    const ctx2 = { app: app2, pool: ext.pool } as Ctx;
+    await reset(ctx2);
+    const admin = api(ctx2, await login(ctx2, 'ADMIN'));
+
+    const list = await admin('GET', '/production/orders');
+    expect(list.status).toBe(200);
+    expect(list.body.sync.ok).toBe(true);
+    const ids = list.body.orders.map((o: any) => o.orderCode).sort();
+    expect(ids).toEqual(['OA20261200001', 'OA20261200016']);
+    const first = list.body.orders.find((o: any) => o.orderCode === 'OA20261200001');
+    expect(first.source).toBe('external');
+    expect(first.targetQty).toBe(267);
+    expect(first.customerName).toBe('SIMONE');
+    expect(first.external.po).toBe('4002');
+    expect(list.body.orders.find((o: any) => o.orderCode === 'OA20261200016').targetQty).toBe(100); // làm tròn 99.6
+
+    const raw = await admin('GET', '/production/external-orders?q=chh69');
+    expect(raw.body.isSucceeded).toBe(true);
+    expect(raw.body.data).toHaveLength(2);
+
+    expect((await admin('POST', '/production/orders', {})).status).toBe(405);
+
+    // API lỗi: vẫn trả đơn đã đồng bộ và báo rõ
+    fail = true;
+    const stale = await admin('GET', '/production/orders');
+    expect(stale.body.sync.ok).toBe(false);
+    expect(stale.body.sync.stale).toBe(true);
+    expect(stale.body.orders).toHaveLength(2);
+
+    await app2.close();
+    await teardown(ext);
   });
 });
