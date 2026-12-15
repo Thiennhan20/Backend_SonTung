@@ -70,9 +70,12 @@ export async function fetchExternalOrders(cfg: Pick<ExternalOrdersConfig, 'url' 
   let invalid = 0;
   for (const row of env.data.data ?? []) {
     const p = ExternalOrderSchema.safeParse(row);
-    if (!p.success || seen.has(p.data.billNumber)) { invalid++; continue; }
-    seen.add(p.data.billNumber);
-    orders.push(p.data);
+    if (!p.success) { invalid++; continue; }
+    const trimmedBill = p.data.billNumber.trim();
+    const key = trimmedBill.toUpperCase();
+    if (!key || seen.has(key)) { invalid++; continue; }
+    seen.add(key);
+    orders.push({ ...p.data, billNumber: trimmedBill });
   }
   return { orders, invalid, message: env.data.message, fetchedAt: new Date().toISOString() };
 }
@@ -131,6 +134,22 @@ export function createExternalOrdersService(pool: Db, cfg: ExternalOrdersConfig,
     );
   }
 
+  async function loadStoredExternalOrders(): Promise<ExternalOrder[]> {
+    const { rows } = await pool.query(
+      `SELECT external
+         FROM production_orders
+        WHERE source = 'external' AND external IS NOT NULL
+        ORDER BY synced_at DESC NULLS LAST, created_at DESC
+        LIMIT 500`,
+    );
+    const out: ExternalOrder[] = [];
+    for (const r of rows) {
+      const p = ExternalOrderSchema.safeParse(r.external);
+      if (p.success) out.push(p.data);
+    }
+    return out;
+  }
+
   async function run(force: boolean): Promise<SyncStatus> {
     const fresh = cache && Date.now() - cache.at < cfg.ttlSeconds * 1000;
     if (fresh && !force) return last;
@@ -147,15 +166,37 @@ export function createExternalOrdersService(pool: Db, cfg: ExternalOrdersConfig,
   }
 
   return {
-    /** Đồng bộ (có đệm). Không bao giờ ném lỗi. */
+    /** Đồng bộ (có đệm SWR khi ttlSeconds > 0). Không bao giờ ném lỗi. */
     sync(force = false): Promise<SyncStatus> {
+      if (cache !== null && !force && cfg.ttlSeconds > 0) {
+        const fresh = Date.now() - cache.at < cfg.ttlSeconds * 1000;
+        if (!fresh && !inflight) {
+          inflight = run(true).finally(() => { inflight = null; });
+        }
+        return Promise.resolve(last);
+      }
       inflight ??= run(force).finally(() => { inflight = null; });
       return inflight;
     },
-    /** Danh sách chuẩn lấy từ API (lấy từ đệm nếu còn hạn). */
+    /** Danh sách chuẩn lấy từ API (lấy từ đệm nếu còn hạn, fallback bản đã đồng bộ trong DB nếu API lỗi lúc mới khởi động). */
     async list(force = false): Promise<{ status: SyncStatus; result: ExternalOrdersResult | null }> {
       const status = await this.sync(force);
-      return { status, result: cache?.result ?? null };
+      if (cache?.result) {
+        return { status, result: cache.result };
+      }
+      const stored = await loadStoredExternalOrders();
+      if (stored.length > 0) {
+        return {
+          status,
+          result: {
+            orders: stored,
+            invalid: 0,
+            message: status.error ? 'Đang dùng danh sách đơn đã đồng bộ trước đó.' : 'Orders retrieved from cache.',
+            fetchedAt: status.fetchedAt ?? new Date().toISOString(),
+          },
+        };
+      }
+      return { status, result: null };
     },
   };
 }

@@ -1748,12 +1748,73 @@ describe('Đơn hàng lấy từ API ngoài (không tạo tay)', () => {
 
     expect((await admin('POST', '/production/orders', {})).status).toBe(405);
 
+    // Dùng fetchExternalOrders thật với fetch giả để kiểm tra loại trùng billNumber không phân biệt hoa/thường
+    const { fetchExternalOrders } = await import('../src/services/external-orders.js');
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          isSucceeded: true,
+          message: 'Orders retrieved successfully.',
+          data: [sample('OA20261200001'), sample('oa20261200001'), sample('OA20261200016', { po: null, quantity: 99.6 })],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )) as typeof fetch;
+    let parsedRes: Awaited<ReturnType<typeof fetchExternalOrders>>;
+    try {
+      parsedRes = await fetchExternalOrders({ url: 'https://example.invalid/orders', timeoutMs: 5000 });
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+    expect(parsedRes.invalid).toBe(1);
+    expect(parsedRes.orders.map((o) => o.billNumber)).toEqual(['OA20261200001', 'OA20261200016']);
+
+    // Bộ lọc Wash vẫn thấy đơn từ API ngoài, và cùng 1 đơn ghi được cả công đoạn May lẫn Wash
+    const washOrders = await admin('GET', '/production/orders?orderType=wash');
+    expect(washOrders.status).toBe(200);
+    expect(washOrders.body.orders.map((o: any) => o.orderCode).sort()).toEqual(['OA20261200001', 'OA20261200016']);
+
+    const worker = api(ctx2, await login(ctx2, 'ST0108'));
+    const mayLog = await worker('POST', '/production/logs/by-operation', {
+      orderId: 'ext-oa20261200001',
+      operationType: 'may',
+      groupCode: 'MAY01',
+      operationCode: 'NLD001',
+      quantity: 10,
+    });
+    expect(mayLog.status).toBe(201);
+    expect(mayLog.body.log).toMatchObject({ orderCode: 'OA20261200001', orderType: 'may', operationCode: 'NLD001', quantity: 10 });
+
+    const washLog = await worker('POST', '/production/logs/by-operation', {
+      orderId: 'ext-oa20261200001',
+      groupCode: 'WASH01',
+      operationCode: 'DCB10001',
+      quantity: 12,
+    });
+    expect(washLog.status).toBe(201);
+    expect(washLog.body.log).toMatchObject({ orderCode: 'OA20261200001', orderType: 'wash', operationCode: 'DCB10001', quantity: 12 });
+
     // API lỗi: vẫn trả đơn đã đồng bộ và báo rõ
     fail = true;
     const stale = await admin('GET', '/production/orders');
     expect(stale.body.sync.ok).toBe(false);
     expect(stale.body.sync.stale).toBe(true);
     expect(stale.body.orders).toHaveLength(2);
+
+    // Khởi tạo app mới (cache RAM trống) khi API lỗi: GET /production/external-orders vẫn fallback bản đã lưu trong DB
+    const app3 = await buildApp({
+      pool: ext.pool, logger: false,
+      cfg: { allowTestMode: true, loginRateLimit: 10_000, forcePasswordChange: false, externalOrdersTtlSeconds: 60 },
+      fetchExternalOrders: async () => { throw new Error('API ngoài tạm mất kết nối'); },
+    });
+    await app3.ready();
+    const admin3 = api({ app: app3, pool: ext.pool } as Ctx, await login({ app: app3, pool: ext.pool } as Ctx, 'ADMIN'));
+    const fallbackRaw = await admin3('GET', '/production/external-orders');
+    expect(fallbackRaw.status).toBe(200);
+    expect(fallbackRaw.body.isSucceeded).toBe(true);
+    expect(fallbackRaw.body.sync.stale).toBe(true);
+    expect(fallbackRaw.body.data).toHaveLength(2);
+    await app3.close();
 
     await app2.close();
     await teardown(ext);

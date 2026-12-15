@@ -5,7 +5,7 @@
 >
 > 🌐 = không cần đăng nhập · 🔒 = cần header `Authorization: Bearer <token>`
 
-Tổng cộng **105 API**. Tất cả có tiền tố `/api`.
+Tổng cộng **106 API**. Tất cả có tiền tố `/api`.
 
 ## Auth — Đăng nhập, phiên, cài đặt
 
@@ -125,11 +125,12 @@ Tổng cộng **105 API**. Tất cả có tiền tố `/api`.
 | `DELETE` | `/api/production/operations/:id` | 🔒 | Xóa công đoạn sản xuất |
 | `GET` | `/api/production/operations/export.xlsx` | 🔒 | Xuất danh mục công đoạn May/Wash (hoặc file mẫu nhập liệu) ra Excel .xlsx |
 | `POST` | `/api/production/operations/import` | 🔒 | Nhập hàng loạt danh mục công đoạn từ Excel .xlsx |
-| `GET` | `/api/production/orders` | 🔒 | Danh sách đơn hàng sản xuất tách riêng May / Wash kèm tiến độ từng công đoạn |
-| `POST` | `/api/production/orders` | 🔒 | Tạo đơn hàng mới (tách riêng Đơn hàng May / Đơn hàng Wash) |
+| `GET` | `/api/production/orders` | 🔒 | Danh sách đơn hàng sản xuất (đồng bộ từ API ngoài, dùng chung cho May & Wash) |
+| `POST` | `/api/production/orders` | 🔒 | ĐÃ NGỪNG: đơn hàng lấy từ API ngoài, không tạo tay (luôn trả 405) |
 | `GET` | `/api/production/orders/:id` | 🔒 | Chi tiết 1 đơn hàng & tiến độ các công đoạn |
-| `PUT` | `/api/production/orders/:id` | 🔒 | Cập nhật đơn hàng & danh sách công đoạn (bảo vệ sản lượng đã ghi) |
-| `DELETE` | `/api/production/orders/:id` | 🔒 | Xóa đơn hàng (chặn nếu đã có sản lượng đã duyệt) |
+| `PUT` | `/api/production/orders/:id` | 🔒 | ĐÃ NGỪNG: đơn hàng lấy từ API ngoài, không sửa tay (luôn trả 405) |
+| `DELETE` | `/api/production/orders/:id` | 🔒 | ĐÃ NGỪNG: đơn hàng lấy từ API ngoài, không xóa tay (luôn trả 405) |
+| `GET` | `/api/production/external-orders` | 🔒 | Đơn hàng lấy thẳng từ API đơn hàng (đã kiểm tra kiểu dữ liệu), tìm theo số phiếu / PO / khách / mã hàng / màu |
 | `GET` | `/api/production/logs` | 🔒 | Danh sách phiếu sản lượng (công nhân xem của mình; Tổ trưởng/Quản lý xem tất cả) |
 | `POST` | `/api/production/logs` | 🔒 | Công nhân tự ghi nhận sản lượng công đoạn (trạng thái chờ duyệt + chặn vượt số lượng đơn hàng) |
 | `POST` | `/api/production/logs/by-operation` | 🔒 | Công nhân chọn đơn hàng → Nhóm công đoạn → Công đoạn rồi nhập số lượng (bản demo, chờ duyệt) |

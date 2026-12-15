@@ -12,9 +12,9 @@ import { z } from 'zod';
 import { tx } from '../db.js';
 import { AppError, conflict, forbidden, notFound, unprocessable } from '../lib/errors.js';
 import { vnDateIso } from '../lib/time.js';
-import { auth, Code, DateIso, OptionalDateIso, ProductionOrderStatusSchema, ProductionTypeSchema } from '../schemas.js';
+import { auth, Code, DateIso, ProductionOrderStatusSchema, ProductionTypeSchema } from '../schemas.js';
 import { sendNotification } from '../services/notifications.js';
-import { findGroupOperation } from '../services/operation-groups.js';
+import { findGroupOperation, findGroupOperationAny } from '../services/operation-groups.js';
 import { audit, type AuthUser } from '../services/org.js';
 
 const tags = ['Production'];
@@ -118,11 +118,19 @@ async function remainingForLog(c: any, cur: any): Promise<{ targetQty: number; o
   } else {
     const ord = (await c.query('SELECT target_qty FROM production_orders WHERE id = $1 FOR UPDATE', [cur.order_id])).rows[0];
     targetQty = Number(ord?.target_qty ?? 0);
-    otherUsed = Number((await c.query(
-      `SELECT COALESCE(SUM(quantity), 0) AS n FROM production_logs
-        WHERE order_id = $1 AND order_op_id IS NULL AND operation_code = $2 AND id <> $3 AND status IN ('pending', 'approved')`,
-      [cur.order_id, cur.operation_code, cur.id ?? ''],
-    )).rows[0].n);
+    if (cur.order_type) {
+      otherUsed = Number((await c.query(
+        `SELECT COALESCE(SUM(quantity), 0) AS n FROM production_logs
+          WHERE order_id = $1 AND order_op_id IS NULL AND operation_code = $2 AND id <> $3 AND order_type = $4 AND status IN ('pending', 'approved')`,
+        [cur.order_id, cur.operation_code, cur.id ?? '', cur.order_type],
+      )).rows[0].n);
+    } else {
+      otherUsed = Number((await c.query(
+        `SELECT COALESCE(SUM(quantity), 0) AS n FROM production_logs
+          WHERE order_id = $1 AND order_op_id IS NULL AND operation_code = $2 AND id <> $3 AND status IN ('pending', 'approved')`,
+        [cur.order_id, cur.operation_code, cur.id ?? ''],
+      )).rows[0].n);
+    }
   }
   return { targetQty, otherUsed, remaining: Math.max(0, targetQty - otherUsed) };
 }
@@ -135,32 +143,6 @@ const OperationBody = z.object({
   unitPrice: z.coerce.number().min(0).max(50_000_000).default(0),
   note: z.string().trim().max(500).optional().default(''),
   isActive: z.boolean().optional().default(true),
-});
-
-const OrderOperationInput = z.object({
-  operationId: z.string().min(1).optional(),
-  stt: z.coerce.number().int().min(1).max(100_000).optional().default(1),
-  operationCode: Code,
-  operationName: z.string().trim().min(1).max(200),
-  /** Bỏ trống = lấy đơn giá hiện hành trong danh mục công đoạn (operationId) */
-  unitPrice: z.coerce.number().min(0).max(50_000_000).optional(),
-  targetQty: z.coerce.number().int().min(1).max(1_000_000).optional(),
-  note: z.string().trim().max(500).optional().default(''),
-});
-
-const OrderBody = z.object({
-  orderCode: Code,
-  orderType: ProductionTypeSchema,
-  styleCode: z.string().trim().max(100).optional().default(''),
-  customerName: z.string().trim().max(200).optional().default(''),
-  colorSpec: z.string().trim().max(200).optional().default(''),
-  department: z.string().trim().max(200).optional().default(''),
-  targetQty: z.coerce.number().int().min(1, 'Số lượng đơn hàng phải > 0').max(1_000_000),
-  startDate: OptionalDateIso.optional().default(''),
-  dueDate: OptionalDateIso.optional().default(''),
-  status: ProductionOrderStatusSchema.optional().default('in_progress'),
-  note: z.string().trim().max(1000).optional().default(''),
-  operations: z.array(OrderOperationInput).min(1, 'Đơn hàng phải có ít nhất 1 công đoạn').max(300),
 });
 
 export async function productionRoutes(fastify: FastifyInstance) {
@@ -519,23 +501,24 @@ export async function productionRoutes(fastify: FastifyInstance) {
     };
   });
 
-  // =============================== ĐƠN HÀNG SẢN XUẤT (MAY / WASH TÁCH RIÊNG) ===============================
+  // =============================== ĐƠN HÀNG SẢN XUẤT (DÙNG CHUNG MAY / WASH TỪ API NGOÀI) ===============================
   app.get('/production/orders', {
     onRequest: [app.requirePerm('prod:log', 'prod:approve', 'prod:manage')],
     schema: {
       tags,
-      summary: 'Danh sách đơn hàng sản xuất tách riêng May / Wash kèm tiến độ từng công đoạn',
+      summary: 'Danh sách đơn hàng sản xuất (đồng bộ từ API ngoài, dùng chung cho May & Wash)',
       security: auth,
       querystring: z.object({
         orderType: ProductionTypeSchema.optional(),
         status: ProductionOrderStatusSchema.optional(),
         /** Mặc định chỉ đơn lấy từ API; 'manual' = đơn tạo tay cũ; 'all' = cả hai. */
         source: z.enum(['external', 'manual', 'all']).optional().default('external'),
+        refresh: z.coerce.boolean().optional(),
         q: z.string().max(100).optional(),
       }),
     },
   }, async (req) => {
-    const sync = await app.deps.externalOrders.sync();
+    const sync = await app.deps.externalOrders.sync(Boolean(req.query.refresh));
     const where: string[] = [];
     const params: unknown[] = [];
     if (req.query.source !== 'all') {
@@ -544,7 +527,8 @@ export async function productionRoutes(fastify: FastifyInstance) {
     }
     if (req.query.orderType) {
       params.push(req.query.orderType);
-      where.push(`order_type = $${params.length}`);
+      // Đơn đồng bộ từ API ngoài dùng chung cho cả công nhân May lẫn công nhân Wash
+      where.push(`(source = 'external' OR order_type = $${params.length})`);
     }
     if (req.query.status) {
       params.push(req.query.status);
@@ -573,57 +557,6 @@ export async function productionRoutes(fastify: FastifyInstance) {
     const [order] = await hydrateOrders([row]);
     return { ok: true, order };
   });
-
-  async function validateOrderOperations(
-    c: any,
-    orderType: 'may' | 'wash',
-    defaultTargetQty: number,
-    ops: z.infer<typeof OrderOperationInput>[],
-  ) {
-    const seen = new Set<string>();
-    const catalogIds = ops.map((o) => o.operationId).filter(Boolean) as string[];
-    const catById = new Map<string, any>();
-    if (catalogIds.length > 0) {
-      const rows = (await c.query('SELECT id, code, name, category, unit_price FROM production_operations WHERE id = ANY($1)', [catalogIds])).rows;
-      for (const r of rows) catById.set(r.id, r);
-    }
-
-    return ops.map((o, idx) => {
-      if (seen.has(o.operationCode)) {
-        throw conflict('DUPLICATE_ORDER_OPERATION', `Công đoạn ${o.operationCode} bị lặp trong cùng đơn hàng.`);
-      }
-      seen.add(o.operationCode);
-      const targetQty = o.targetQty ?? defaultTargetQty;
-      if (targetQty > defaultTargetQty) {
-        throw unprocessable(
-          'OPERATION_QTY_EXCEEDS_ORDER',
-          `Số lượng công đoạn ${o.operationCode} (${targetQty}) không được lớn hơn số lượng đơn hàng (${defaultTargetQty}).`,
-        );
-      }
-      let catalogPrice: number | undefined;
-      if (o.operationId) {
-        const cat = catById.get(o.operationId);
-        if (!cat) throw notFound('OPERATION_NOT_FOUND', `Không tìm thấy công đoạn danh mục ${o.operationCode}.`);
-        if (cat.category !== orderType) {
-          throw unprocessable(
-            'ORDER_TYPE_MISMATCH',
-            `Đơn hàng loại ${orderType === 'may' ? 'May' : 'Wash'} không được gắn công đoạn ${cat.category === 'may' ? 'May' : 'Wash'} (${o.operationCode}).`,
-          );
-        }
-        catalogPrice = Number(cat.unit_price ?? 0);
-      }
-      return {
-        stt: o.stt ?? idx + 1,
-        operationId: o.operationId ?? null,
-        operationCode: o.operationCode,
-        operationName: o.operationName,
-        // Quản lý được ghi đè đơn giá riêng cho đơn; không gửi thì lấy giá danh mục
-        unitPrice: roundMoney(o.unitPrice ?? catalogPrice ?? 0),
-        targetQty,
-        note: o.note ?? '',
-      };
-    });
-  }
 
   // Danh sách đơn hàng đúng kiểu dữ liệu của API (isSucceeded / message / data[]), có tìm kiếm.
   app.get('/production/external-orders', {
@@ -817,6 +750,7 @@ export async function productionRoutes(fastify: FastifyInstance) {
       security: auth,
       body: z.object({
         orderId: z.string().min(1),
+        operationType: ProductionTypeSchema.optional(),
         groupCode: z.string().trim().min(1, 'Vui lòng chọn Nhóm công đoạn').max(20),
         operationCode: z.string().trim().min(1, 'Vui lòng chọn Công đoạn').max(20),
         workDate: DateIso.optional(),
@@ -837,25 +771,38 @@ export async function productionRoutes(fastify: FastifyInstance) {
       if (order.status !== 'in_progress') {
         throw unprocessable('ORDER_NOT_IN_PROGRESS', `Đơn hàng ${order.order_code} không ở trạng thái Đang sản xuất nên không thể ghi nhận.`);
       }
-      const found = findGroupOperation(order.order_type, b.groupCode, b.operationCode);
-      if (!found) {
+      let resolved: ({ type: 'may' | 'wash' } & NonNullable<ReturnType<typeof findGroupOperation>>) | null = null;
+      if (order.source === 'external') {
+        if (b.operationType) {
+          const match = findGroupOperation(b.operationType, b.groupCode, b.operationCode);
+          resolved = match ? { type: b.operationType, ...match } : null;
+        } else {
+          resolved = findGroupOperationAny(b.groupCode, b.operationCode);
+        }
+      } else if (!b.operationType || b.operationType === order.order_type) {
+        const match = findGroupOperation(order.order_type, b.groupCode, b.operationCode);
+        resolved = match ? { type: order.order_type as 'may' | 'wash', ...match } : null;
+      }
+      if (!resolved) {
         throw unprocessable(
           'OPERATION_NOT_IN_GROUP',
-          `Công đoạn ${b.operationCode} không thuộc nhóm đã chọn của đơn ${order.order_type === 'may' ? 'May' : 'Wash'}.`,
+          order.source === 'external'
+            ? `Công đoạn ${b.operationCode} không thuộc nhóm đã chọn.`
+            : `Công đoạn ${b.operationCode} không thuộc nhóm đã chọn của đơn ${order.order_type === 'may' ? 'May' : 'Wash'}.`,
         );
       }
       const { targetQty, otherUsed, remaining } = await remainingForLog(c, {
-        order_id: order.id, order_op_id: null, operation_code: found.op.code, id: '',
+        order_id: order.id, order_op_id: null, operation_code: resolved.op.code, order_type: resolved.type, id: '',
       });
       if (b.quantity > remaining) {
         throw unprocessable(
           'QUANTITY_EXCEEDS_ORDER_TARGET',
-          `Vượt số lượng đơn hàng! Công đoạn "${found.op.name}" chỉ còn tối đa ${remaining}/${targetQty} (đã ghi/chờ duyệt ${otherUsed}).`,
+          `Vượt số lượng đơn hàng! Công đoạn "${resolved.op.name}" chỉ còn tối đa ${remaining}/${targetQty} (đã ghi/chờ duyệt ${otherUsed}).`,
           { targetQty, usedQty: otherUsed, remaining, requested: b.quantity },
         );
       }
       // Đơn giá: lấy từ danh mục công đoạn nếu có cùng mã, chưa có thì 0đ (demo chưa tính tiền)
-      const priceRow = (await c.query('SELECT unit_price FROM production_operations WHERE code = $1 AND category = $2', [found.op.code, order.order_type])).rows[0];
+      const priceRow = (await c.query('SELECT unit_price FROM production_operations WHERE code = $1 AND category = $2', [resolved.op.code, resolved.type])).rows[0];
       const unitPrice = roundMoney(Number(priceRow?.unit_price ?? 0));
       const empRow = (await c.query('SELECT department FROM employees WHERE code = $1', [req.auth.employeeCode])).rows[0];
       const logId = newId('plog');
@@ -867,14 +814,14 @@ export async function productionRoutes(fastify: FastifyInstance) {
          ) VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'pending')
          RETURNING *`,
         [
-          logId, order.id, order.order_code, order.order_type, found.op.code, found.op.name,
-          found.group.code, found.group.name,
+          logId, order.id, order.order_code, resolved.type, resolved.op.code, resolved.op.name,
+          resolved.group.code, resolved.group.name,
           req.auth.employeeCode, req.auth.employeeName, empRow?.department ?? '',
           workDate, b.quantity, unitPrice, roundMoney(b.quantity * unitPrice), b.note,
         ],
       )).rows[0];
       await audit(c, req.auth.employeeCode, 'production_log.create', logId, {
-        orderCode: order.order_code, groupCode: found.group.code, operationCode: found.op.code, quantity: b.quantity,
+        orderCode: order.order_code, operationType: resolved.type, groupCode: resolved.group.code, operationCode: resolved.op.code, quantity: b.quantity,
       });
       return mapLog(row);
     });

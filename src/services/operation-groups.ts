@@ -26,8 +26,19 @@ export function operationGroups(type: ProductionType): OperationGroup[] {
 
 /** Tìm công đoạn theo nhóm; trả null nếu không có trong danh mục của loại đơn (May / Wash). */
 export function findGroupOperation(type: ProductionType, groupCode: string, operationCode: string) {
-  const group = catalog[type].find((g) => g.code === groupCode.trim().toUpperCase());
+  const gCode = groupCode.trim().toUpperCase();
+  const oCode = operationCode.trim().toUpperCase();
+  const group = catalog[type].find((g) => g.code === gCode);
   if (!group) return null;
-  const op = group.operations.find((o) => o.code === operationCode.trim().toUpperCase());
+  const op = group.operations.find((o) => o.code === oCode);
   return op ? { group, op } : null;
+}
+
+/** Tìm công đoạn theo nhóm trên cả 2 danh mục May và Wash (dùng cho đơn từ API dùng chung). */
+export function findGroupOperationAny(groupCode: string, operationCode: string) {
+  for (const type of ['may', 'wash'] as const) {
+    const found = findGroupOperation(type, groupCode, operationCode);
+    if (found) return { type, ...found };
+  }
+  return null;
 }
