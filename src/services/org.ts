@@ -6,6 +6,7 @@ import { effectiveRoleOf, fallbackPermissions, sortPermissions, type PermissionK
 
 export interface AuthUser {
   sessionId: string;
+  sessionExpiresAtMs?: number;
   employeeCode: string;
   employeeName: string;
   status: EmployeeStatus;
@@ -62,7 +63,8 @@ export async function loadAuth(q: Queryable, sessionId: string, now: Date): Prom
     values: [sessionId],
   });
   const r = rows[0];
-  if (!r || r.revoked_at || new Date(r.expires_at) <= now || r.status === 'resigned') return null;
+  const expiresAtMs = new Date(r.expires_at).getTime();
+  if (!r || r.revoked_at || expiresAtMs <= now.getTime() || r.status === 'resigned') return null;
   const list = resolveEffectivePermissions(
     r.role,
     !!r.has_asg,
@@ -73,6 +75,7 @@ export async function loadAuth(q: Queryable, sessionId: string, now: Date): Prom
   );
   return {
     sessionId: r.id,
+    sessionExpiresAtMs: expiresAtMs,
     employeeCode: r.employee_code,
     employeeName: r.name,
     status: (r.status ?? 'active') as EmployeeStatus,

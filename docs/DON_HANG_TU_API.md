@@ -7,7 +7,7 @@ kiểm tra từng dòng đúng kiểu dữ liệu rồi đồng bộ vào bảng
 
 | API | Mô tả |
 |---|---|
-| `GET /api/production/orders?q=&status=&source=&refresh=true` | Danh sách đơn (đã đồng bộ), có tiến độ. Mặc định `source=external` (chỉ đơn từ API). Mỗi đơn có `external` = **toàn bộ trường gốc** của API (billNumber, po, nameCustomer, quantity, dateBill, dateExt, …). Kèm `sync` = trạng thái lần gọi API gần nhất. `refresh=true` ép đồng bộ ngay thay vì đợi bộ đệm. |
+| `GET /api/production/orders?q=&status=&source=&page=&pageSize=&includeExternal=&refresh=true` | Danh sách đơn (đã đồng bộ), hỗ trợ phân trang (`pagination: { page, pageSize, total, totalPages, hasMore }`) và tìm theo mã PS (`sku`, hỗ trợ gõ `PS 002176` hoặc `2176`), `po`, số phiếu (`orderCode`), khách hàng, mã hàng. Đặt `includeExternal=false` để giảm tải payload. |
 | `GET /api/production/orders/:id` | Chi tiết 1 đơn (cũng có `external`). `id` có dạng `ext-<billNumber thường>`, ví dụ `ext-oa20261200001`. |
 | `GET /api/production/external-orders?q=&refresh=true` | Danh sách **đúng định dạng của API** `{ isSucceeded, message, data[] }`, tìm theo số phiếu / PO / khách / mã hàng / màu. `refresh=true` bỏ qua bộ đệm; khi vừa khởi động mà API lỗi vẫn fallback sang bản đã đồng bộ trong DB. |
 | `POST` · `PUT` · `DELETE /api/production/orders…` | **Đã ngừng**, luôn trả `405` với `code: "ORDERS_FROM_API"`. Ẩn các nút Tạo / Sửa / Xóa đơn trên giao diện. |
@@ -18,7 +18,8 @@ Luồng nhập sản lượng: 1 đơn từ API **dùng chung cho cả công nh�
 
 | API | Đơn hàng (`orders[]`) |
 |---|---|
-| `billNumber` | `orderCode` (số phiếu / PS, in hoa) |
+| `billNumber` | `orderCode` (số phiếu duy nhất trong DB, in hoa) |
+| `sku` / `skuName` | `psCode` (**Mã PS** hiển thị ngoài giao diện, giữ nguyên `sku` trong DB/cột `external`) |
 | `codeProduct` | `styleCode` |
 | `nameCustomer` | `customerName` |
 | `nameColor` | `colorSpec` |

@@ -170,15 +170,17 @@ export async function payrollRoutes(fastify: FastifyInstance) {
       const [prodRows, otRows, existingRows] = await Promise.all([
         c
           .query(
-            `SELECT employee_code, order_code, order_type, operation_code, operation_name, unit_price,
-                    SUM(quantity) AS qty, SUM(total_amount) AS amount
-               FROM production_logs
-              WHERE status = 'approved'
-                AND work_date >= $1::date
-                AND work_date < ($1::date + interval '1 month')
-                AND employee_code = ANY($2)
-              GROUP BY employee_code, order_code, order_type, operation_code, operation_name, unit_price
-              ORDER BY order_code, operation_code`,
+            `SELECT l.employee_code, l.order_code, l.order_type, l.operation_code, l.operation_name, l.unit_price,
+                    COALESCE(o.external->>'sku', o.external->>'skuName', '') AS ps_code,
+                    SUM(l.quantity) AS qty, SUM(l.total_amount) AS amount
+               FROM production_logs l
+               LEFT JOIN production_orders o ON o.id = l.order_id
+              WHERE l.status = 'approved'
+                AND l.work_date >= $1::date
+                AND l.work_date < ($1::date + interval '1 month')
+                AND l.employee_code = ANY($2)
+              GROUP BY l.employee_code, l.order_code, l.order_type, l.operation_code, l.operation_name, l.unit_price, ps_code
+              ORDER BY l.order_code, l.operation_code`,
             [monthStart, codes],
           )
           .then((r) => r.rows),
@@ -211,6 +213,7 @@ export async function payrollRoutes(fastify: FastifyInstance) {
         }
         list.push({
           orderCode: r.order_code,
+          psCode: typeof r.ps_code === 'string' ? r.ps_code.trim() : '',
           orderType: r.order_type,
           operationCode: r.operation_code,
           operationName: r.operation_name,

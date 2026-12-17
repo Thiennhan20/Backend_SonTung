@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { tx } from '../db.js';
 import { AppError, conflict, forbidden, notFound, unprocessable } from '../lib/errors.js';
 import { vnDateIso } from '../lib/time.js';
-import { auth, Code, DateIso, ProductionOrderStatusSchema, ProductionTypeSchema } from '../schemas.js';
+import { auth, Code, DateIso, ProductionOrderStatusSchema, ProductionTypeSchema, ProductionWorkModeSchema } from '../schemas.js';
 import { sendNotification } from '../services/notifications.js';
 import { findGroupOperation, findGroupOperationAny } from '../services/operation-groups.js';
 import { audit, type AuthUser } from '../services/org.js';
@@ -71,13 +71,63 @@ function mapOperation(r: any) {
   };
 }
 
+function extractPsCode(ext: any): string {
+  const raw = ext?.sku ?? ext?.skuName ?? '';
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
+function extractExternalPo(ext: any): string {
+  const raw = ext?.po ?? '';
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
+function extractExternalText(ext: any, key: string): string {
+  const raw = ext?.[key];
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
+const LOG_ORDER_JOIN_COLS = `COALESCE(NULLIF(trim(o.external->>'sku'), ''), NULLIF(trim(o.external->>'skuName'), ''), '') AS ps_code,
+  COALESCE(o.style_code, '') AS style_code,
+  COALESCE(o.customer_name, '') AS customer_name,
+  COALESCE(o.color_spec, '') AS color_spec,
+  COALESCE(NULLIF(trim(o.external->>'po'), ''), '') AS po,
+  COALESCE(NULLIF(trim(o.external->>'unitName'), ''), '') AS unit_name`;
+
+function extractLogOrderMeta(o: {
+  style_code?: string | null;
+  customer_name?: string | null;
+  color_spec?: string | null;
+  external?: any;
+}) {
+  return {
+    ps_code: extractPsCode(o.external),
+    style_code: o.style_code ?? '',
+    customer_name: o.customer_name ?? '',
+    color_spec: o.color_spec ?? '',
+    po: extractExternalPo(o.external),
+    unit_name: extractExternalText(o.external, 'unitName'),
+  };
+}
+
+function orderDisplayCode(psCode: string | null | undefined, orderCode: string): string {
+  const ps = typeof psCode === 'string' ? psCode.trim() : '';
+  return ps ? `PS ${ps}` : orderCode;
+}
+
 function mapLog(r: any) {
   return {
     id: r.id,
     orderId: r.order_id,
     orderOpId: r.order_op_id,
     orderCode: r.order_code,
+    psCode: typeof r.ps_code === 'string' ? r.ps_code.trim() : '',
+    styleCode: typeof r.style_code === 'string' ? r.style_code : '',
+    customerName: typeof r.customer_name === 'string' ? r.customer_name : '',
+    colorSpec: typeof r.color_spec === 'string' ? r.color_spec : '',
+    po: typeof r.po === 'string' ? r.po : '',
+    unitName: typeof r.unit_name === 'string' ? r.unit_name : '',
     orderType: r.order_type as 'may' | 'wash',
+    workMode: (r.work_mode === 'rework' ? 'rework' : 'production') as 'production' | 'rework',
     operationCode: r.operation_code,
     operationName: r.operation_name,
     operationGroupCode: r.operation_group_code ?? '',
@@ -152,8 +202,9 @@ export async function productionRoutes(fastify: FastifyInstance) {
   const canSeeAllLogs = (u: AuthUser) =>
     u.permissions.has('prod:approve') || u.permissions.has('prod:manage') || u.permissions.has('admin:hr');
 
-  async function hydrateOrders(orderRows: any[]) {
+  async function hydrateOrders(orderRows: any[], opts: { includeExternal?: boolean } = {}) {
     if (orderRows.length === 0) return [];
+    const includeExternal = opts.includeExternal !== false;
     const orderIds = orderRows.map((o) => o.id);
     const [opRows, aggRows] = await Promise.all([
       pool
@@ -229,9 +280,14 @@ export async function productionRoutes(fastify: FastifyInstance) {
         dueDate: o.due_date ?? '',
         status: o.status as 'draft' | 'in_progress' | 'completed' | 'closed',
         note: o.note ?? '',
+        psCode: extractPsCode(o.external),
+        po: extractExternalPo(o.external),
+        productName: extractExternalText(o.external, 'nameProduct'),
+        unitName: extractExternalText(o.external, 'unitName'),
+        artName: extractExternalText(o.external, 'nameART'),
         source: (o.source ?? 'manual') as 'manual' | 'external',
-        /** Toàn bộ trường gốc từ API đơn hàng (billNumber, po, nameCustomer, quantity, dateBill, ...). null với đơn tạo tay cũ. */
-        external: o.external ?? null,
+        /** Toàn bộ trường gốc từ API đơn hàng (khi includeExternal=true). null ở chế độ danh sách gọn hoặc đơn tạo tay cũ. */
+        external: includeExternal ? (o.external ?? null) : null,
         syncedAt: o.synced_at ? new Date(o.synced_at).toISOString() : null,
         createdByCode: o.created_by_code,
         createdByName: o.created_by_name,
@@ -506,7 +562,7 @@ export async function productionRoutes(fastify: FastifyInstance) {
     onRequest: [app.requirePerm('prod:log', 'prod:approve', 'prod:manage')],
     schema: {
       tags,
-      summary: 'Danh sách đơn hàng sản xuất (đồng bộ từ API ngoài, dùng chung cho May & Wash)',
+      summary: 'Danh sách đơn hàng sản xuất (đồng bộ từ API ngoài, dùng chung May & Wash, hỗ trợ phân trang)',
       security: auth,
       querystring: z.object({
         orderType: ProductionTypeSchema.optional(),
@@ -515,6 +571,10 @@ export async function productionRoutes(fastify: FastifyInstance) {
         source: z.enum(['external', 'manual', 'all']).optional().default('external'),
         refresh: z.coerce.boolean().optional(),
         q: z.string().max(100).optional(),
+        searchMode: z.enum(['all', 'ps']).optional().default('all'),
+        page: z.coerce.number().int().min(1).optional(),
+        pageSize: z.coerce.number().int().min(1).max(100).optional(),
+        includeExternal: z.enum(['true', 'false', '1', '0']).optional(),
       }),
     },
   }, async (req) => {
@@ -534,18 +594,122 @@ export async function productionRoutes(fastify: FastifyInstance) {
       params.push(req.query.status);
       where.push(`status = $${params.length}`);
     }
-    if (req.query.q?.trim()) {
-      params.push(`%${req.query.q.trim().toLowerCase()}%`);
-      const p = params.length;
-      where.push(`(lower(order_code) LIKE $${p} OR lower(style_code) LIKE $${p} OR lower(customer_name) LIKE $${p} OR lower(department) LIKE $${p})`);
+    const rawQ = req.query.q?.trim() ?? '';
+    const strippedPs = rawQ.replace(/^ps[\s\-_:]*/i, '').trim();
+    const searchTerm = strippedPs || rawQ;
+    const escapeLike = (v: string) => v.replace(/[\\%_]/g, '\\$&');
+    const PS_SQL_EXPR =
+      "lower(COALESCE(NULLIF(trim(external->>'sku'), ''), NULLIF(trim(external->>'skuName'), ''), CASE WHEN source = 'manual' THEN order_code ELSE '' END))";
+
+    let qLikeIdx: number | null = null;
+    let qPrefixIdx: number | null = null;
+    if (rawQ) {
+      const termLower = searchTerm.toLowerCase();
+      const escapedTerm = escapeLike(termLower);
+      const prefixTerm = `${escapedTerm}%`;
+      if (req.query.searchMode === 'ps') {
+        params.push(prefixTerm);
+        qPrefixIdx = params.length;
+        where.push(`${PS_SQL_EXPR} LIKE $${qPrefixIdx} ESCAPE '\\'`);
+      } else {
+        const likeTerm = `%${escapedTerm}%`;
+        params.push(likeTerm);
+        qLikeIdx = params.length;
+        params.push(prefixTerm);
+        qPrefixIdx = params.length;
+        if (strippedPs && strippedPs.toLowerCase() !== rawQ.toLowerCase()) {
+          params.push(`%${escapeLike(rawQ.toLowerCase())}%`);
+          const pRawLike = params.length;
+          where.push(
+            `(lower(COALESCE(external->>'sku', '')) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(COALESCE(external->>'skuName', '')) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(COALESCE(external->>'po', '')) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(COALESCE(external->>'finishedProductCode', '')) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(COALESCE(external->>'nameART', '')) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(order_code) LIKE $${pRawLike} ESCAPE '\\'
+              OR lower(style_code) LIKE $${pRawLike} ESCAPE '\\'
+              OR lower(customer_name) LIKE $${pRawLike} ESCAPE '\\'
+              OR lower(note) LIKE $${pRawLike} ESCAPE '\\'
+              OR lower(department) LIKE $${pRawLike} ESCAPE '\\')`,
+          );
+        } else {
+          where.push(
+            `(lower(COALESCE(external->>'sku', '')) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(COALESCE(external->>'skuName', '')) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(COALESCE(external->>'po', '')) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(COALESCE(external->>'finishedProductCode', '')) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(COALESCE(external->>'nameART', '')) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(order_code) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(style_code) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(customer_name) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(note) LIKE $${qLikeIdx} ESCAPE '\\'
+              OR lower(department) LIKE $${qLikeIdx} ESCAPE '\\')`,
+          );
+        }
+      }
     }
-    const { rows } = await pool.query(
-      `SELECT * FROM production_orders ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-        ORDER BY CASE status WHEN 'in_progress' THEN 0 WHEN 'draft' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END, created_at DESC
-        LIMIT 200`,
-      params,
-    );
-    return { ok: true, sync, orders: await hydrateOrders(rows) };
+
+    const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
+    const hasPaging = req.query.page !== undefined || req.query.pageSize !== undefined;
+    const page = req.query.page ?? 1;
+    const pageSize = hasPaging ? (req.query.pageSize ?? 20) : 200;
+    const offset = (page - 1) * pageSize;
+
+    const countParams = [...params];
+    const dataParams = [...params];
+    let orderBySql = `ORDER BY CASE status WHEN 'in_progress' THEN 0 WHEN 'draft' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END, created_at DESC`;
+    if (req.query.searchMode === 'ps' && qPrefixIdx !== null) {
+      dataParams.push(searchTerm.toLowerCase());
+      const pExact = dataParams.length;
+      orderBySql = `ORDER BY
+        CASE WHEN ${PS_SQL_EXPR} = $${pExact} THEN 0 ELSE 1 END,
+        ${PS_SQL_EXPR} ASC,
+        CASE status WHEN 'in_progress' THEN 0 WHEN 'draft' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END,
+        created_at DESC`;
+    } else if (qLikeIdx !== null && qPrefixIdx !== null) {
+      dataParams.push(searchTerm.toLowerCase());
+      const pExact = dataParams.length;
+      orderBySql = `ORDER BY
+        CASE
+          WHEN ${PS_SQL_EXPR} = $${pExact} THEN 0
+          WHEN ${PS_SQL_EXPR} LIKE $${qPrefixIdx} ESCAPE '\\' THEN 1
+          WHEN ${PS_SQL_EXPR} LIKE $${qLikeIdx} ESCAPE '\\' THEN 2
+          ELSE 3
+        END,
+        CASE WHEN ${PS_SQL_EXPR} LIKE $${qLikeIdx} ESCAPE '\\' THEN ${PS_SQL_EXPR} END ASC,
+        CASE status WHEN 'in_progress' THEN 0 WHEN 'draft' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END,
+        created_at DESC`;
+    }
+    dataParams.push(pageSize, offset);
+    const limitIdx = dataParams.length - 1;
+    const offsetIdx = dataParams.length;
+
+    const [countRes, dataRes] = await Promise.all([
+      pool.query(`SELECT count(*) AS total FROM production_orders ${whereSql}`, countParams),
+      pool.query(
+        `SELECT * FROM production_orders ${whereSql}
+          ${orderBySql}
+          LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+        dataParams,
+      ),
+    ]);
+
+    const total = Number(countRes.rows[0]?.total ?? 0);
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const includeExternal = req.query.includeExternal !== 'false' && req.query.includeExternal !== '0';
+
+    return {
+      ok: true,
+      sync,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages,
+        hasMore: page * pageSize < total,
+      },
+      orders: await hydrateOrders(dataRes.rows, { includeExternal }),
+    };
   });
 
   app.get('/production/orders/:id', {
@@ -617,36 +781,39 @@ export async function productionRoutes(fastify: FastifyInstance) {
 
     if (!seesAll || req.query.scope === 'mine') {
       params.push(req.auth.employeeCode);
-      where.push(`employee_code = $${params.length}`);
+      where.push(`l.employee_code = $${params.length}`);
     } else if (req.query.employeeCode) {
       params.push(req.query.employeeCode);
-      where.push(`employee_code = $${params.length}`);
+      where.push(`l.employee_code = $${params.length}`);
     }
     if (req.query.orderId) {
       params.push(req.query.orderId);
-      where.push(`order_id = $${params.length}`);
+      where.push(`l.order_id = $${params.length}`);
     }
     if (req.query.orderType) {
       params.push(req.query.orderType);
-      where.push(`order_type = $${params.length}`);
+      where.push(`l.order_type = $${params.length}`);
     }
     if (req.query.status) {
       params.push(req.query.status);
-      where.push(`status = $${params.length}`);
+      where.push(`l.status = $${params.length}`);
     }
     if (req.query.from) {
       params.push(req.query.from);
-      where.push(`work_date >= $${params.length}::date`);
+      where.push(`l.work_date >= $${params.length}::date`);
     }
     if (req.query.to) {
       params.push(req.query.to);
-      where.push(`work_date <= $${params.length}::date`);
+      where.push(`l.work_date <= $${params.length}::date`);
     }
     params.push(req.query.limit);
 
     const { rows } = await pool.query(
-      `SELECT * FROM production_logs ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-        ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, work_date DESC, created_at DESC
+      `SELECT l.*, ${LOG_ORDER_JOIN_COLS}
+         FROM production_logs l
+         LEFT JOIN production_orders o ON o.id = l.order_id
+        ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+        ORDER BY CASE l.status WHEN 'pending' THEN 0 ELSE 1 END, l.work_date DESC, l.created_at DESC
         LIMIT $${params.length}`,
       params,
     );
@@ -677,7 +844,7 @@ export async function productionRoutes(fastify: FastifyInstance) {
     const created = await tx(pool, async (c) => {
       const opRow = (
         await c.query(
-          `SELECT op.*, o.order_code, o.order_type, o.status AS order_status
+          `SELECT op.*, o.order_code, o.order_type, o.status AS order_status, o.style_code, o.customer_name, o.color_spec, o.external
              FROM production_order_operations op
              JOIN production_orders o ON o.id = op.order_id
             WHERE op.id = $1 AND op.order_id = $2
@@ -731,7 +898,7 @@ export async function productionRoutes(fastify: FastifyInstance) {
       await audit(c, req.auth.employeeCode, 'production_log.create', logId, {
         orderCode: opRow.order_code, operationCode: opRow.operation_code, quantity: b.quantity,
       });
-      return mapLog(row);
+      return mapLog({ ...row, ...extractLogOrderMeta(opRow) });
     });
 
     reply.status(201);
@@ -751,6 +918,7 @@ export async function productionRoutes(fastify: FastifyInstance) {
       body: z.object({
         orderId: z.string().min(1),
         operationType: ProductionTypeSchema.optional(),
+        workMode: ProductionWorkModeSchema.optional().default('production'),
         groupCode: z.string().trim().min(1, 'Vui lòng chọn Nhóm công đoạn').max(20),
         operationCode: z.string().trim().min(1, 'Vui lòng chọn Công đoạn').max(20),
         workDate: DateIso.optional(),
@@ -808,29 +976,29 @@ export async function productionRoutes(fastify: FastifyInstance) {
       const logId = newId('plog');
       const row = (await c.query(
         `INSERT INTO production_logs(
-           id, order_id, order_op_id, order_code, order_type, operation_code, operation_name,
+           id, order_id, order_op_id, order_code, order_type, work_mode, operation_code, operation_name,
            operation_group_code, operation_group_name,
            employee_code, employee_name, department, work_date, quantity, unit_price, total_amount, note, status
-         ) VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'pending')
+         ) VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'pending')
          RETURNING *`,
         [
-          logId, order.id, order.order_code, resolved.type, resolved.op.code, resolved.op.name,
+          logId, order.id, order.order_code, resolved.type, b.workMode, resolved.op.code, resolved.op.name,
           resolved.group.code, resolved.group.name,
           req.auth.employeeCode, req.auth.employeeName, empRow?.department ?? '',
           workDate, b.quantity, unitPrice, roundMoney(b.quantity * unitPrice), b.note,
         ],
       )).rows[0];
       await audit(c, req.auth.employeeCode, 'production_log.create', logId, {
-        orderCode: order.order_code, operationType: resolved.type, groupCode: resolved.group.code, operationCode: resolved.op.code, quantity: b.quantity,
+        orderCode: order.order_code, operationType: resolved.type, workMode: b.workMode, groupCode: resolved.group.code, operationCode: resolved.op.code, quantity: b.quantity,
       });
-      return mapLog(row);
+      return mapLog({ ...row, ...extractLogOrderMeta(order) });
     });
 
     reply.status(201);
     return {
       ok: true,
       log: created,
-      message: `Đã ghi nhận ${created.quantity} sản phẩm – ${created.operationName} (đơn ${created.orderCode}). Đang chờ Tổ trưởng duyệt.`,
+      message: `Đã ghi nhận ${created.quantity} sản phẩm – ${created.operationName}${created.workMode === 'rework' ? ' · Tái chế' : ''} (${orderDisplayCode(created.psCode, created.orderCode)}). Đang chờ Tổ trưởng duyệt.`,
     };
   });
 
@@ -850,7 +1018,15 @@ export async function productionRoutes(fastify: FastifyInstance) {
   }, async (req) => {
     const b = req.body;
     const updated = await tx(pool, async (c) => {
-      const cur = (await c.query('SELECT * FROM production_logs WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
+      const cur = (
+        await c.query(
+          `SELECT l.*, ${LOG_ORDER_JOIN_COLS}
+             FROM production_logs l
+             LEFT JOIN production_orders o ON o.id = l.order_id
+            WHERE l.id = $1 FOR UPDATE OF l`,
+          [req.params.id],
+        )
+      ).rows[0];
       if (!cur) throw notFound('LOG_NOT_FOUND', 'Không tìm thấy phiếu sản lượng.');
       if (cur.employee_code !== req.auth.employeeCode && !req.auth.permissions.has('prod:manage') && !req.auth.permissions.has('admin:hr')) {
         throw forbidden('FORBIDDEN', 'Bạn chỉ được sửa phiếu sản lượng của chính mình.');
@@ -875,7 +1051,15 @@ export async function productionRoutes(fastify: FastifyInstance) {
           [cur.id, b.workDate ?? null, b.quantity, totalAmount, b.note ?? null],
         )
       ).rows[0];
-      return mapLog(row);
+      return mapLog({
+        ...row,
+        ps_code: cur.ps_code,
+        style_code: cur.style_code,
+        customer_name: cur.customer_name,
+        color_spec: cur.color_spec,
+        po: cur.po,
+        unit_name: cur.unit_name,
+      });
     });
     return { ok: true, log: updated, message: 'Đã cập nhật phiếu sản lượng.' };
   });
@@ -915,7 +1099,15 @@ export async function productionRoutes(fastify: FastifyInstance) {
   }, async (req) => {
     const b = req.body;
     const reviewed = await tx(pool, async (c) => {
-      const cur = (await c.query('SELECT * FROM production_logs WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
+      const cur = (
+        await c.query(
+          `SELECT l.*, ${LOG_ORDER_JOIN_COLS}
+             FROM production_logs l
+             LEFT JOIN production_orders o ON o.id = l.order_id
+            WHERE l.id = $1 FOR UPDATE OF l`,
+          [req.params.id],
+        )
+      ).rows[0];
       if (!cur) throw notFound('LOG_NOT_FOUND', 'Không tìm thấy phiếu sản lượng.');
       if (cur.status !== 'pending') {
         throw conflict('LOG_ALREADY_REVIEWED', 'Phiếu sản lượng này đã được duyệt/từ chối trước đó.');
@@ -943,11 +1135,12 @@ export async function productionRoutes(fastify: FastifyInstance) {
         )
       ).rows[0];
 
+      const displayCode = orderDisplayCode(cur.ps_code, cur.order_code);
       await sendNotification({
         q: c,
         title: nextStatus === 'approved'
-          ? `Đã duyệt sản lượng ${cur.order_code}`
-          : `Phiếu sản lượng ${cur.order_code} bị từ chối`,
+          ? `Đã duyệt sản lượng ${displayCode}`
+          : `Phiếu sản lượng ${displayCode} bị từ chối`,
         body:
           nextStatus === 'approved'
             ? `Công đoạn "${cur.operation_name}": ${nextQty} sp (${nextAmount.toLocaleString('vi-VN')} đ) đã được ${req.auth.employeeName} duyệt.`
@@ -962,7 +1155,15 @@ export async function productionRoutes(fastify: FastifyInstance) {
       await audit(c, req.auth.employeeCode, `production_log.${nextStatus}`, cur.id, {
         employeeCode: cur.employee_code, quantity: nextQty,
       });
-      return mapLog(row);
+      return mapLog({
+        ...row,
+        ps_code: cur.ps_code,
+        style_code: cur.style_code,
+        customer_name: cur.customer_name,
+        color_spec: cur.color_spec,
+        po: cur.po,
+        unit_name: cur.unit_name,
+      });
     });
 
     return {
@@ -987,11 +1188,12 @@ export async function productionRoutes(fastify: FastifyInstance) {
     const ids = [...new Set(req.body.logIds)];
     const approvedLogs = await tx(pool, async (c) => {
       const { rows } = await c.query(
-        `UPDATE production_logs
+        `UPDATE production_logs l
             SET status = 'approved', reviewed_by_code = $2, reviewed_by_name = $3,
                 reviewed_at = now(), review_note = COALESCE(NULLIF($4, ''), review_note), updated_at = now()
-          WHERE id = ANY($1) AND status = 'pending'
-          RETURNING *`,
+           FROM production_orders o
+          WHERE l.id = ANY($1) AND l.status = 'pending' AND o.id = l.order_id
+          RETURNING l.*, ${LOG_ORDER_JOIN_COLS}`,
         [ids, req.auth.employeeCode, req.auth.employeeName, req.body.reviewNote],
       );
       const empSet = [...new Set(rows.map((r) => r.employee_code))];
@@ -1064,6 +1266,176 @@ export async function productionRoutes(fastify: FastifyInstance) {
         totalAmount: roundMoney(Number(r.total_amount ?? 0)),
         logCount: Number(r.log_count ?? 0),
       })),
+    };
+  });
+
+  app.get('/production/summary', {
+    onRequest: [app.requirePerm('prod:log', 'prod:approve', 'prod:manage')],
+    schema: {
+      tags,
+      summary: 'Thống kê sản lượng theo từng đơn hàng (Mã hàng · PS) và từng công đoạn',
+      security: auth,
+      querystring: z.object({
+        scope: z.enum(['mine', 'all']).optional(),
+        status: z.enum(['valid', 'approved', 'pending']).optional().default('valid'),
+        from: DateIso.optional(),
+        to: DateIso.optional(),
+      }),
+    },
+  }, async (req) => {
+    const seesAll = canSeeAllLogs(req.auth);
+    const effectiveScope: 'mine' | 'all' = seesAll && req.query.scope === 'all' ? 'all' : 'mine';
+    const where: string[] = [];
+    const params: unknown[] = [];
+
+    if (effectiveScope === 'mine') {
+      params.push(req.auth.employeeCode);
+      where.push(`l.employee_code = $${params.length}`);
+    }
+    if (req.query.status === 'approved') {
+      where.push(`l.status = 'approved'`);
+    } else if (req.query.status === 'pending') {
+      where.push(`l.status = 'pending'`);
+    } else {
+      where.push(`l.status IN ('pending', 'approved')`);
+    }
+    if (req.query.from) {
+      params.push(req.query.from);
+      where.push(`l.work_date >= $${params.length}::date`);
+    }
+    if (req.query.to) {
+      params.push(req.query.to);
+      where.push(`l.work_date <= $${params.length}::date`);
+    }
+
+    const { rows } = await pool.query(
+      `SELECT l.order_id,
+              l.order_type,
+              l.operation_code,
+              l.work_mode,
+              MAX(l.operation_name) AS operation_name,
+              MAX(l.operation_group_code) AS operation_group_code,
+              MAX(l.operation_group_name) AS operation_group_name,
+              MAX(l.order_code) AS log_order_code,
+              MAX(COALESCE(o.order_code, l.order_code)) AS order_code,
+              MAX(COALESCE(NULLIF(trim(o.external->>'sku'), ''), NULLIF(trim(o.external->>'skuName'), ''), '')) AS ps_code,
+              MAX(COALESCE(o.style_code, '')) AS style_code,
+              MAX(COALESCE(o.customer_name, '')) AS customer_name,
+              MAX(COALESCE(NULLIF(trim(o.external->>'nameProduct'), ''), '')) AS product_name,
+              MAX(COALESCE(NULLIF(trim(o.external->>'unitName'), ''), '')) AS unit_name,
+              MAX(COALESCE(o.color_spec, '')) AS color_spec,
+              MAX(COALESCE(NULLIF(trim(o.external->>'po'), ''), '')) AS po,
+              MAX(COALESCE(NULLIF(trim(o.external->>'nameART'), ''), '')) AS art_name,
+              SUM(l.quantity)::int AS total_qty,
+              COUNT(*)::int AS log_count,
+              MAX(l.work_date::text) AS latest_work_date
+         FROM production_logs l
+         LEFT JOIN production_orders o ON o.id = l.order_id
+        ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+        GROUP BY l.order_id, l.order_type, l.operation_code, l.work_mode`,
+      params,
+    );
+
+    type SummaryOp = {
+      orderType: 'may' | 'wash';
+      operationCode: string;
+      operationName: string;
+      operationGroupCode: string;
+      operationGroupName: string;
+      workMode: 'production' | 'rework';
+      quantity: number;
+      logCount: number;
+      latestWorkDate: string;
+    };
+    type SummaryOrderAcc = {
+      orderId: string;
+      orderCode: string;
+      psCode: string;
+      styleCode: string;
+      customerName: string;
+      productName: string;
+      unitName: string;
+      colorSpec: string;
+      po: string;
+      artName: string;
+      totalQty: number;
+      latestWorkDate: string;
+      operations: SummaryOp[];
+    };
+
+    const orderMap = new Map<string, SummaryOrderAcc>();
+    let grandTotalQty = 0;
+
+    for (const r of rows) {
+      const qty = Number(r.total_qty ?? 0);
+      const latestDate = String(r.latest_work_date ?? '');
+      grandTotalQty += qty;
+
+      let ord = orderMap.get(r.order_id);
+      if (!ord) {
+        ord = {
+          orderId: r.order_id,
+          orderCode: r.order_code || r.log_order_code || '',
+          psCode: typeof r.ps_code === 'string' ? r.ps_code.trim() : '',
+          styleCode: r.style_code ?? '',
+          customerName: r.customer_name ?? '',
+          productName: r.product_name ?? '',
+          unitName: r.unit_name ?? '',
+          colorSpec: r.color_spec ?? '',
+          po: r.po ?? '',
+          artName: r.art_name ?? '',
+          totalQty: 0,
+          latestWorkDate: latestDate,
+          operations: [],
+        };
+        orderMap.set(r.order_id, ord);
+      }
+
+      ord.totalQty += qty;
+      if (latestDate > ord.latestWorkDate) {
+        ord.latestWorkDate = latestDate;
+      }
+      ord.operations.push({
+        orderType: r.order_type as 'may' | 'wash',
+        operationCode: r.operation_code,
+        operationName: r.operation_name,
+        operationGroupCode: r.operation_group_code ?? '',
+        operationGroupName: r.operation_group_name ?? '',
+        workMode: (r.work_mode === 'rework' ? 'rework' : 'production') as 'production' | 'rework',
+        quantity: qty,
+        logCount: Number(r.log_count ?? 0),
+        latestWorkDate: latestDate,
+      });
+    }
+
+    const orders = [...orderMap.values()]
+      .map((ord) => ({
+        ...ord,
+        operations: [...ord.operations].sort(
+          (a, b) =>
+            a.operationName.localeCompare(b.operationName, 'vi') ||
+            a.operationCode.localeCompare(b.operationCode) ||
+            a.workMode.localeCompare(b.workMode),
+        ),
+      }))
+      .sort(
+        (a, b) =>
+          b.latestWorkDate.localeCompare(a.latestWorkDate) ||
+          a.styleCode.localeCompare(b.styleCode, 'vi') ||
+          a.psCode.localeCompare(b.psCode) ||
+          a.orderCode.localeCompare(b.orderCode),
+      );
+
+    return {
+      ok: true,
+      scope: effectiveScope,
+      status: req.query.status,
+      from: req.query.from ?? null,
+      to: req.query.to ?? null,
+      grandTotalQty,
+      orderCount: orders.length,
+      operationLineCount: rows.length,
+      orders,
     };
   });
 }

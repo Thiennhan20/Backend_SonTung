@@ -125,7 +125,7 @@ Tổng cộng **106 API**. Tất cả có tiền tố `/api`.
 | `DELETE` | `/api/production/operations/:id` | 🔒 | Xóa công đoạn sản xuất |
 | `GET` | `/api/production/operations/export.xlsx` | 🔒 | Xuất danh mục công đoạn May/Wash (hoặc file mẫu nhập liệu) ra Excel .xlsx |
 | `POST` | `/api/production/operations/import` | 🔒 | Nhập hàng loạt danh mục công đoạn từ Excel .xlsx |
-| `GET` | `/api/production/orders` | 🔒 | Danh sách đơn hàng sản xuất (đồng bộ từ API ngoài, dùng chung cho May & Wash) |
+| `GET` | `/api/production/orders` | 🔒 | Danh sách đơn hàng sản xuất (đồng bộ từ API ngoài, dùng chung May & Wash, hỗ trợ phân trang) |
 | `POST` | `/api/production/orders` | 🔒 | ĐÃ NGỪNG: đơn hàng lấy từ API ngoài, không tạo tay (luôn trả 405) |
 | `GET` | `/api/production/orders/:id` | 🔒 | Chi tiết 1 đơn hàng & tiến độ các công đoạn |
 | `PUT` | `/api/production/orders/:id` | 🔒 | ĐÃ NGỪNG: đơn hàng lấy từ API ngoài, không sửa tay (luôn trả 405) |

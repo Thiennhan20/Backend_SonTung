@@ -42,6 +42,7 @@ declare module 'fastify' {
     authenticate: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
     requirePerm: (...perms: PermissionKey[]) => (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
     requireTestMode: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+    clearAuthCache: () => void;
   }
   interface FastifyRequest {
     auth: AuthUser;
@@ -125,7 +126,37 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   });
   await app.register(swaggerUi, { routePrefix: '/docs' });
 
-  // ---------------- Xác thực & phân quyền ----------------
+  // ---------------- Xác thực & phân quyền (kèm cache ngắn khi chạy 1 process) ----------------
+  const authCache = new Map<string, { user: AuthUser; cachedUntilMs: number }>();
+  const authCacheTtlMs = cfg.webConcurrency > 1 ? 0 : (cfg.authCacheTtlMs ?? 0);
+
+  const clearAuthCache = () => {
+    authCache.clear();
+  };
+  const evictAuthCacheByEmployee = (employeeCode: string) => {
+    for (const [sid, entry] of authCache) {
+      if (entry.user.employeeCode === employeeCode) {
+        authCache.delete(sid);
+      }
+    }
+  };
+  app.decorate('clearAuthCache', clearAuthCache);
+
+  app.addHook('onSend', async (req) => {
+    if (authCache.size === 0) return;
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
+    const url = req.routeOptions.url ?? req.url;
+    if (url.startsWith('/api/admin') || url.startsWith('/api/test')) {
+      clearAuthCache();
+    } else if (url.startsWith('/api/auth') || url.startsWith('/api/settings')) {
+      if (req.auth?.employeeCode) {
+        evictAuthCacheByEmployee(req.auth.employeeCode);
+      } else {
+        clearAuthCache();
+      }
+    }
+  });
+
   app.decorate('authenticate', async (req: FastifyRequest) => {
     const header = req.headers.authorization ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -136,7 +167,33 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
     } catch {
       throw unauthorized('TOKEN_INVALID', 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.');
     }
-    const user = payload.sid ? await loadAuth(pool, payload.sid, clock()) : null;
+    const sid = payload.sid;
+    if (!sid) throw unauthorized('SESSION_EXPIRED', 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.');
+
+    const now = clock();
+    const nowWallMs = Date.now();
+    let user: AuthUser | null = null;
+    if (authCacheTtlMs > 0) {
+      const cached = authCache.get(sid);
+      if (cached) {
+        if (
+          nowWallMs < cached.cachedUntilMs &&
+          cached.user.sessionExpiresAtMs !== undefined &&
+          cached.user.sessionExpiresAtMs > now.getTime()
+        ) {
+          user = cached.user;
+        } else {
+          authCache.delete(sid);
+        }
+      }
+    }
+    if (!user) {
+      user = await loadAuth(pool, sid, now);
+      if (user && authCacheTtlMs > 0) {
+        if (authCache.size >= 5000) authCache.clear();
+        authCache.set(sid, { user, cachedUntilMs: Date.now() + authCacheTtlMs });
+      }
+    }
     if (!user) throw unauthorized('SESSION_EXPIRED', 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.');
     // Mật khẩu mới cấp / vừa đặt lại: chỉ cho xem hồ sơ, đổi mật khẩu, đăng xuất
     const isAdmin = user.effectiveRole === 'admin' || user.permissions.has('admin:hr');

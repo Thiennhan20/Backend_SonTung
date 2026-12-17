@@ -13,6 +13,13 @@ function int(name: string, fallback: number): number {
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : fallback;
 }
 
+function nonNegInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const v = Number(raw);
+  return Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback;
+}
+
 export type ForcePasswordChangePolicy = boolean | 'admin_only';
 
 function forcePasswordPolicy(name: string, fallback: ForcePasswordChangePolicy): ForcePasswordChangePolicy {
@@ -70,6 +77,8 @@ export const config = {
   /** API không có thông tin May/Wash nên gán chung một loại cho đơn từ API: 'may' (mặc định) hoặc 'wash'. */
   externalOrdersType: (process.env.EXTERNAL_ORDERS_TYPE === 'wash' ? 'wash' : 'may') as 'may' | 'wash',
   webConcurrency: int('WEB_CONCURRENCY', 1),
+  /** Bộ nhớ đệm auth theo sid trên 1 tiến trình (ms, 0 = tắt). Tự động xóa khi sửa phiên/quyền. */
+  authCacheTtlMs: nonNegInt('AUTH_CACHE_TTL_MS', 10_000),
   logLevel: process.env.LOG_LEVEL ?? (env === 'production' ? 'info' : 'warn'),
 };
 

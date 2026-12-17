@@ -40,7 +40,21 @@ export const ExternalOrderSchema = z.object({
 });
 export type ExternalOrder = z.infer<typeof ExternalOrderSchema>;
 
-const EnvelopeSchema = z.object({ isSucceeded: z.boolean(), message: z.string(), data: z.array(z.unknown()).nullable() });
+const PaginatedDataSchema = z.object({
+  items: z.array(z.unknown()),
+  totalPages: z.number().optional(),
+  page: z.number().optional(),
+  hasNextPage: z.boolean().optional(),
+});
+
+const EnvelopeSchema = z.object({
+  isSucceeded: z.boolean(),
+  message: z.string(),
+  data: z.union([z.array(z.unknown()), PaginatedDataSchema]).nullable(),
+  totalPages: z.number().optional(),
+  page: z.number().optional(),
+  hasNextPage: z.boolean().optional(),
+});
 
 export interface ExternalOrdersResult {
   orders: ExternalOrder[];
@@ -58,26 +72,77 @@ export interface ExternalOrdersConfig {
   defaultOrderType: 'may' | 'wash';
 }
 
-/** Gọi API và kiểm tra kiểu dữ liệu. Ném lỗi nếu API không trả được hoặc isSucceeded=false. */
+function appendPageParam(rawUrl: string, page: number): string {
+  const u = new URL(rawUrl);
+  u.searchParams.set('page', String(page));
+  return u.toString();
+}
+
+function extractPagePayload(env: z.infer<typeof EnvelopeSchema>, currentPage: number) {
+  if (Array.isArray(env.data)) {
+    return {
+      items: env.data,
+      hasNext: env.hasNextPage === true || (typeof env.totalPages === 'number' && currentPage < env.totalPages),
+      totalPages: env.totalPages,
+    };
+  }
+  if (env.data && typeof env.data === 'object') {
+    const tp = env.data.totalPages ?? env.totalPages;
+    const hn = env.data.hasNextPage ?? env.hasNextPage;
+    return {
+      items: env.data.items,
+      hasNext: hn === true || (typeof tp === 'number' && currentPage < tp),
+      totalPages: tp,
+    };
+  }
+  return { items: [], hasNext: false, totalPages: undefined };
+}
+
+/** Gọi API (tự hỗ trợ nếu sau này API ngoài phân trang theo page) và kiểm tra kiểu dữ liệu. */
 export async function fetchExternalOrders(cfg: Pick<ExternalOrdersConfig, 'url' | 'timeoutMs'>): Promise<ExternalOrdersResult> {
-  const res = await fetch(cfg.url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(cfg.timeoutMs) });
-  if (!res.ok) throw new Error(`API đơn hàng trả mã ${res.status}`);
-  const env = EnvelopeSchema.safeParse(await res.json());
-  if (!env.success) throw new Error('API đơn hàng trả dữ liệu sai định dạng (thiếu isSucceeded/message/data).');
-  if (!env.data.isSucceeded) throw new Error(`API đơn hàng báo lỗi: ${env.data.message}`);
   const orders: ExternalOrder[] = [];
   const seen = new Set<string>();
   let invalid = 0;
-  for (const row of env.data.data ?? []) {
-    const p = ExternalOrderSchema.safeParse(row);
-    if (!p.success) { invalid++; continue; }
-    const trimmedBill = p.data.billNumber.trim();
-    const key = trimmedBill.toUpperCase();
-    if (!key || seen.has(key)) { invalid++; continue; }
-    seen.add(key);
-    orders.push({ ...p.data, billNumber: trimmedBill });
+  let lastMessage = 'Orders retrieved successfully.';
+
+  const fetchOnePage = async (url: string) => {
+    const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(cfg.timeoutMs) });
+    if (!res.ok) throw new Error(`API đơn hàng trả mã ${res.status}`);
+    const env = EnvelopeSchema.safeParse(await res.json());
+    if (!env.success) throw new Error('API đơn hàng trả dữ liệu sai định dạng (thiếu isSucceeded/message/data).');
+    if (!env.data.isSucceeded) throw new Error(`API đơn hàng báo lỗi: ${env.data.message}`);
+    lastMessage = env.data.message;
+    return env.data;
+  };
+
+  const collectRows = (rows: unknown[]) => {
+    for (const row of rows) {
+      const p = ExternalOrderSchema.safeParse(row);
+      if (!p.success) { invalid++; continue; }
+      const trimmedBill = p.data.billNumber.trim();
+      const key = trimmedBill.toUpperCase();
+      if (!key || seen.has(key)) { invalid++; continue; }
+      seen.add(key);
+      orders.push({ ...p.data, billNumber: trimmedBill });
+    }
+  };
+
+  const firstEnv = await fetchOnePage(cfg.url);
+  const firstPage = extractPagePayload(firstEnv, 1);
+  collectRows(firstPage.items);
+
+  if (firstPage.hasNext) {
+    const maxPage = Math.min(50, Math.max(2, firstPage.totalPages ?? 50));
+    for (let page = 2; page <= maxPage; page++) {
+      const pageEnv = await fetchOnePage(appendPageParam(cfg.url, page));
+      const parsed = extractPagePayload(pageEnv, page);
+      if (parsed.items.length === 0) break;
+      collectRows(parsed.items);
+      if (!parsed.hasNext) break;
+    }
   }
-  return { orders, invalid, message: env.data.message, fetchedAt: new Date().toISOString() };
+
+  return { orders, invalid, message: lastMessage, fetchedAt: new Date().toISOString() };
 }
 
 export interface SyncStatus {
@@ -101,37 +166,41 @@ export function createExternalOrdersService(pool: Db, cfg: ExternalOrdersConfig,
 
   async function upsert(orders: ExternalOrder[]) {
     if (!orders.length) return;
-    const col = <T,>(f: (o: ExternalOrder) => T) => orders.map(f);
     const day = (s: string) => (/^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null);
-    await pool.query(
-      `INSERT INTO production_orders (
-         id, order_code, order_type, style_code, customer_name, color_spec, department, target_qty,
-         start_date, due_date, status, note, created_by_code, created_by_name, source, external, synced_at
-       )
-       SELECT 'ext-' || lower(u.bill), upper(u.bill), $1::text, u.style, u.customer, u.color, '', GREATEST(1, round(u.qty))::int,
-              u.start_date::date, u.due_date::date, CASE WHEN u.confirmed THEN 'in_progress' ELSE 'draft' END,
-              u.note, 'API', 'Hệ thống đơn hàng (API)', 'external', u.raw::jsonb, now()
-         FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::numeric[], $7::text[], $8::text[], $9::boolean[], $10::text[], $11::text[])
-              AS u(bill, style, customer, color, qty, start_date, due_date, confirmed, note, raw)
-       ON CONFLICT (order_code) DO UPDATE SET
-         style_code = EXCLUDED.style_code, customer_name = EXCLUDED.customer_name, color_spec = EXCLUDED.color_spec,
-         target_qty = EXCLUDED.target_qty, start_date = EXCLUDED.start_date, due_date = EXCLUDED.due_date,
-         external = EXCLUDED.external, synced_at = now(), updated_at = now()
-       WHERE production_orders.source = 'external'`, // không đè lên đơn tạo tay cũ trùng mã; giữ nguyên status đã đổi trong app
-      [
-        cfg.defaultOrderType,
-        col((o) => o.billNumber),
-        col((o) => o.codeProduct),
-        col((o) => o.nameCustomer),
-        col((o) => o.nameColor ?? ""),
-        col((o) => o.quantity),
-        col((o) => day(o.dateBill)),
-        col((o) => day(o.dateExt)),
-        col((o) => o.confirmFinal),
-        col((o) => (o.po ? `PO ${o.po}` : '')),
-        col((o) => JSON.stringify(o)),
-      ],
-    );
+    const BATCH_SIZE = 200;
+    for (let offset = 0; offset < orders.length; offset += BATCH_SIZE) {
+      const chunk = orders.slice(offset, offset + BATCH_SIZE);
+      const col = <T,>(f: (o: ExternalOrder) => T) => chunk.map(f);
+      await pool.query(
+        `INSERT INTO production_orders (
+           id, order_code, order_type, style_code, customer_name, color_spec, department, target_qty,
+           start_date, due_date, status, note, created_by_code, created_by_name, source, external, synced_at
+         )
+         SELECT 'ext-' || lower(u.bill), upper(u.bill), $1::text, u.style, u.customer, u.color, '', GREATEST(1, round(u.qty))::int,
+                u.start_date::date, u.due_date::date, CASE WHEN u.confirmed THEN 'in_progress' ELSE 'draft' END,
+                u.note, 'API', 'Hệ thống đơn hàng (API)', 'external', u.raw::jsonb, now()
+           FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::numeric[], $7::text[], $8::text[], $9::boolean[], $10::text[], $11::text[])
+                AS u(bill, style, customer, color, qty, start_date, due_date, confirmed, note, raw)
+         ON CONFLICT (order_code) DO UPDATE SET
+           style_code = EXCLUDED.style_code, customer_name = EXCLUDED.customer_name, color_spec = EXCLUDED.color_spec,
+           target_qty = EXCLUDED.target_qty, start_date = EXCLUDED.start_date, due_date = EXCLUDED.due_date,
+           external = EXCLUDED.external, synced_at = now(), updated_at = now()
+         WHERE production_orders.source = 'external'`, // không đè lên đơn tạo tay cũ trùng mã; giữ nguyên status đã đổi trong app
+        [
+          cfg.defaultOrderType,
+          col((o) => o.billNumber),
+          col((o) => o.codeProduct),
+          col((o) => o.nameCustomer),
+          col((o) => o.nameColor ?? ""),
+          col((o) => o.quantity),
+          col((o) => day(o.dateBill)),
+          col((o) => day(o.dateExt)),
+          col((o) => o.confirmFinal),
+          col((o) => (o.po ? `PO ${o.po}` : '')),
+          col((o) => JSON.stringify(o)),
+        ],
+      );
+    }
   }
 
   async function loadStoredExternalOrders(): Promise<ExternalOrder[]> {

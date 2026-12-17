@@ -32,6 +32,7 @@ export async function setup(cfg: Record<string, unknown> = {}): Promise<Ctx> {
 }
 
 export async function reset(ctx: Ctx) {
+  ctx.app.clearAuthCache();
   setNow(DEFAULT_NOW);
   await resetDatabase(ctx.pool, clock);
 }

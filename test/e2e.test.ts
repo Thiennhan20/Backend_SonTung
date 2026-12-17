@@ -1588,15 +1588,23 @@ describe('Bản demo: đăng nhập bằng phần số của mã NV + ghi sản 
       orderId: 'ord-may-01', groupCode: 'WASH01', operationCode: 'DCB10001', quantity: 1,
     });
     expect(washOnMay.body.code).toBe('OPERATION_NOT_IN_GROUP');
-    // Đơn Wash nhận công đoạn Wash
+    // Đơn Wash nhận công đoạn Wash (mặc định Sản xuất), cộng thêm phiếu Tái chế cùng cộng dồn vào chỉ tiêu đơn (Cách B)
     const wash = await worker('POST', '/production/logs/by-operation', {
       orderId: 'ord-wash-01', groupCode: 'WASH01', operationCode: 'DCB10001', quantity: 5,
     });
     expect(wash.status).toBe(201);
+    expect(wash.body.log.workMode).toBe('production');
 
-    // Đơn May 500 cái: đã ghi 120 → ghi thêm 400 bị chặn, 380 thì được
+    const reworkWash = await worker('POST', '/production/logs/by-operation', {
+      orderId: 'ord-may-01', groupCode: 'MAY01', operationCode: 'NLD001', workMode: 'rework', quantity: 30,
+    });
+    expect(reworkWash.status).toBe(201);
+    expect(reworkWash.body.log.workMode).toBe('rework');
+    expect(reworkWash.body.message).toContain('Tái chế');
+
+    // Đơn May 500 cái: đã ghi 120 + 30 tái chế = 150 → ghi thêm 351 bị chặn (Cách B cộng dồn)
     const over = await worker('POST', '/production/logs/by-operation', {
-      orderId: 'ord-may-01', groupCode: 'MAY01', operationCode: 'NLD001', quantity: 400,
+      orderId: 'ord-may-01', groupCode: 'MAY01', operationCode: 'NLD001', quantity: 351,
     });
     expect(over.status).toBe(422);
     expect(over.body.code).toBe('QUANTITY_EXCEEDS_ORDER_TARGET');
@@ -1613,6 +1621,36 @@ describe('Bản demo: đăng nhập bằng phần số của mã NV + ghi sản 
     const mine = await worker('GET', '/production/logs?scope=mine');
     expect(mine.status).toBe(200);
     expect(mine.body.logs.find((l: any) => l.id === logId)).toMatchObject({ operationGroupName: 'NHÓM PHỤ, LẤY DẤU', quantity: 140 });
+
+    // Thống kê sản lượng theo từng đơn hàng → từng công đoạn (tách riêng Sản xuất / Tái chế)
+    const workerSummary = await worker('GET', '/production/summary');
+    expect(workerSummary.status).toBe(200);
+    expect(workerSummary.body.scope).toBe('mine');
+    expect(workerSummary.body.orderCount).toBe(2);
+    expect(workerSummary.body.grandTotalQty).toBe(175); // 140 (SX) + 30 (Tái chế) + 5 (Wash)
+    const mayOrderSummary = workerSummary.body.orders.find((o: any) => o.orderId === 'ord-may-01');
+    expect(mayOrderSummary.totalQty).toBe(170);
+    expect(mayOrderSummary.operations).toHaveLength(2);
+    expect(mayOrderSummary.operations.map((op: any) => `${op.workMode}:${op.quantity}`).sort()).toEqual([
+      'production:140',
+      'rework:30',
+    ]);
+
+    // Lọc theo trạng thái đã duyệt & công nhân không vượt phạm vi mine
+    const workerApprovedOnly = await worker('GET', '/production/summary?scope=all&status=approved');
+    expect(workerApprovedOnly.status).toBe(200);
+    expect(workerApprovedOnly.body.scope).toBe('mine');
+    expect(workerApprovedOnly.body.grandTotalQty).toBe(140);
+
+    // Lọc theo khoảng ngày & tổ trưởng xem phạm vi toàn xưởng
+    const emptyDateRange = await worker('GET', '/production/summary?from=2099-01-01&to=2099-01-31');
+    expect(emptyDateRange.body.orders).toEqual([]);
+    expect(emptyDateRange.body.grandTotalQty).toBe(0);
+
+    const leaderAll = await leader('GET', '/production/summary?scope=all');
+    expect(leaderAll.status).toBe(200);
+    expect(leaderAll.body.scope).toBe('all');
+    expect(leaderAll.body.grandTotalQty).toBeGreaterThanOrEqual(175);
   });
 });
 
@@ -1721,7 +1759,7 @@ describe('Đơn hàng lấy từ API ngoài (không tạo tay)', () => {
       cfg: { allowTestMode: true, loginRateLimit: 10_000, forcePasswordChange: false, externalOrdersTtlSeconds: 0 },
       fetchExternalOrders: async () => {
         if (fail) throw new Error('mất mạng');
-        const orders = [sample('OA20261200001'), sample('OA20261200016', { po: null, quantity: 99.6 })].map((o) => ExternalOrderSchema.parse(o));
+        const orders = [sample('OA20261200001'), sample('OA20261200016', { po: null, quantity: 99.6, sku: '002650', skuName: '002650' })].map((o) => ExternalOrderSchema.parse(o));
         return { orders, invalid: 0, message: 'Orders retrieved successfully.', fetchedAt: new Date().toISOString() };
       },
     });
@@ -1737,10 +1775,52 @@ describe('Đơn hàng lấy từ API ngoài (không tạo tay)', () => {
     expect(ids).toEqual(['OA20261200001', 'OA20261200016']);
     const first = list.body.orders.find((o: any) => o.orderCode === 'OA20261200001');
     expect(first.source).toBe('external');
+    expect(first.psCode).toBe('003022');
+    expect(first.po).toBe('4002');
     expect(first.targetQty).toBe(267);
     expect(first.customerName).toBe('SIMONE');
     expect(first.external.po).toBe('4002');
     expect(list.body.orders.find((o: any) => o.orderCode === 'OA20261200016').targetQty).toBe(100); // làm tròn 99.6
+
+    // Kiểm tra phân trang & tìm theo Mã PS (sku)
+    const p1 = await admin('GET', '/production/orders?page=1&pageSize=1&includeExternal=false');
+    expect(p1.status).toBe(200);
+    expect(p1.body.orders).toHaveLength(1);
+    expect(p1.body.orders[0].external).toBeNull();
+    expect(typeof p1.body.orders[0].productName).toBe('string');
+    expect(typeof p1.body.orders[0].unitName).toBe('string');
+    expect(typeof p1.body.orders[0].artName).toBe('string');
+    expect(p1.body.pagination).toEqual({ page: 1, pageSize: 1, total: 2, totalPages: 2, hasMore: true });
+
+    const p2 = await admin('GET', '/production/orders?page=2&pageSize=1&includeExternal=false');
+    expect(p2.status).toBe(200);
+    expect(p2.body.orders).toHaveLength(1);
+    expect(p2.body.pagination).toEqual({ page: 2, pageSize: 1, total: 2, totalPages: 2, hasMore: false });
+    expect(p2.body.orders[0].orderCode).not.toBe(p1.body.orders[0].orderCode);
+
+    const byPsPrefix = await admin('GET', '/production/orders?q=PS%203022');
+    expect(byPsPrefix.status).toBe(200);
+    expect(byPsPrefix.body.orders.map((o: any) => o.orderCode)).toEqual(['OA20261200001']);
+    const byPsDigits = await admin('GET', '/production/orders?q=003022');
+    expect(byPsDigits.body.orders.map((o: any) => o.orderCode)).toEqual(['OA20261200001']);
+
+    // searchMode=ps: tìm theo trình tự từ trái sang phải trên mã PS (giữ số 0 đầu, không dính order_code)
+    const psNoOrderCodeLeak = await admin('GET', '/production/orders?q=001&searchMode=ps');
+    expect(psNoOrderCodeLeak.status).toBe(200);
+    expect(psNoOrderCodeLeak.body.orders).toEqual([]);
+
+    const psAscOrder = await admin('GET', '/production/orders?q=00&searchMode=ps');
+    expect(psAscOrder.status).toBe(200);
+    expect(psAscOrder.body.orders.map((o: any) => o.orderCode)).toEqual(['OA20261200016', 'OA20261200001']);
+
+    const psPrefix002 = await admin('GET', '/production/orders?q=002&searchMode=ps');
+    expect(psPrefix002.body.orders.map((o: any) => o.orderCode)).toEqual(['OA20261200016']);
+
+    const psRequiresLeadingZero = await admin('GET', '/production/orders?q=3022&searchMode=ps');
+    expect(psRequiresLeadingZero.body.orders).toEqual([]);
+
+    const psWithLabelPrefix = await admin('GET', '/production/orders?q=PS%20003022&searchMode=ps');
+    expect(psWithLabelPrefix.body.orders.map((o: any) => o.orderCode)).toEqual(['OA20261200001']);
 
     const raw = await admin('GET', '/production/external-orders?q=chh69');
     expect(raw.body.isSucceeded).toBe(true);
@@ -1783,7 +1863,8 @@ describe('Đơn hàng lấy từ API ngoài (không tạo tay)', () => {
       quantity: 10,
     });
     expect(mayLog.status).toBe(201);
-    expect(mayLog.body.log).toMatchObject({ orderCode: 'OA20261200001', orderType: 'may', operationCode: 'NLD001', quantity: 10 });
+    expect(mayLog.body.log).toMatchObject({ orderCode: 'OA20261200001', psCode: '003022', orderType: 'may', operationCode: 'NLD001', quantity: 10 });
+    expect(mayLog.body.message).toContain('PS 003022');
 
     const washLog = await worker('POST', '/production/logs/by-operation', {
       orderId: 'ext-oa20261200001',
@@ -1792,7 +1873,11 @@ describe('Đơn hàng lấy từ API ngoài (không tạo tay)', () => {
       quantity: 12,
     });
     expect(washLog.status).toBe(201);
-    expect(washLog.body.log).toMatchObject({ orderCode: 'OA20261200001', orderType: 'wash', operationCode: 'DCB10001', quantity: 12 });
+    expect(washLog.body.log).toMatchObject({ orderCode: 'OA20261200001', psCode: '003022', orderType: 'wash', operationCode: 'DCB10001', quantity: 12 });
+
+    const extLogs = await admin('GET', '/production/logs?orderId=ext-oa20261200001');
+    expect(extLogs.status).toBe(200);
+    expect(extLogs.body.logs[0].psCode).toBe('003022');
 
     // API lỗi: vẫn trả đơn đã đồng bộ và báo rõ
     fail = true;

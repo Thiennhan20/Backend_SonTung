@@ -36,6 +36,7 @@ export const CutGroupSchema = z.enum(CUT_GROUPS);
 export const GenderSchema = z.enum(['', 'Nam', 'Nữ', 'Khác']);
 export const EmployeeStatusSchema = z.enum(['active', 'probation', 'on_leave', 'resigned']);
 export const ProductionTypeSchema = z.enum(['may', 'wash']);
+export const ProductionWorkModeSchema = z.enum(['production', 'rework']);
 export const ProductionOrderStatusSchema = z.enum(['draft', 'in_progress', 'completed', 'closed']);
 export const TransferTypeSchema = z.enum(['transfer', 'secondment']);
 export const Code = z.string().trim().min(1).max(32).transform((s) => s.toUpperCase());
