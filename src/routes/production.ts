@@ -603,6 +603,9 @@ export async function productionRoutes(fastify: FastifyInstance) {
 
     let qLikeIdx: number | null = null;
     let qPrefixIdx: number | null = null;
+    // Tiền tố PS chỉ dùng để sắp xếp: chỉ đưa vào câu lấy dữ liệu, không đưa vào câu đếm
+    // (tham số không dùng trong câu đếm làm Postgres báo "could not determine data type of parameter")
+    let qSortPrefixTerm: string | null = null;
     if (rawQ) {
       const termLower = searchTerm.toLowerCase();
       const escapedTerm = escapeLike(termLower);
@@ -615,8 +618,7 @@ export async function productionRoutes(fastify: FastifyInstance) {
         const likeTerm = `%${escapedTerm}%`;
         params.push(likeTerm);
         qLikeIdx = params.length;
-        params.push(prefixTerm);
-        qPrefixIdx = params.length;
+        qSortPrefixTerm = prefixTerm;
         if (strippedPs && strippedPs.toLowerCase() !== rawQ.toLowerCase()) {
           params.push(`%${escapeLike(rawQ.toLowerCase())}%`);
           const pRawLike = params.length;
@@ -666,13 +668,15 @@ export async function productionRoutes(fastify: FastifyInstance) {
         ${PS_SQL_EXPR} ASC,
         CASE status WHEN 'in_progress' THEN 0 WHEN 'draft' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END,
         created_at DESC`;
-    } else if (qLikeIdx !== null && qPrefixIdx !== null) {
+    } else if (qLikeIdx !== null && qSortPrefixTerm !== null) {
+      dataParams.push(qSortPrefixTerm);
+      const pSortPrefix = dataParams.length;
       dataParams.push(searchTerm.toLowerCase());
       const pExact = dataParams.length;
       orderBySql = `ORDER BY
         CASE
           WHEN ${PS_SQL_EXPR} = $${pExact} THEN 0
-          WHEN ${PS_SQL_EXPR} LIKE $${qPrefixIdx} ESCAPE '\\' THEN 1
+          WHEN ${PS_SQL_EXPR} LIKE $${pSortPrefix} ESCAPE '\\' THEN 1
           WHEN ${PS_SQL_EXPR} LIKE $${qLikeIdx} ESCAPE '\\' THEN 2
           ELSE 3
         END,
