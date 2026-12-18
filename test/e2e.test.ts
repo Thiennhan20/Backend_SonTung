@@ -1563,6 +1563,8 @@ describe('Bản demo: đăng nhập bằng phần số của mã NV + ghi sản 
   it('Chọn đơn → Nhóm → Công đoạn → nhập số lượng (chờ duyệt), chặn sai nhóm / sai loại đơn / vượt số lượng đơn', async () => {
     const worker = await as('ST0108');
     const leader = await as('20071311');
+    // Bỏ 2 phiếu mẫu có sẵn của ST0108 (60 + 40) để số thống kê bên dưới chỉ tính phiếu tạo trong test này
+    await ctx.pool.query(`DELETE FROM production_logs WHERE id IN ('plog-seed-1', 'plog-seed-2')`);
 
     // Tìm đơn theo PS / mã đơn
     const found = await worker('GET', '/production/orders?q=PO-MAY-2611&source=all');
